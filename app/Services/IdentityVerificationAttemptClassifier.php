@@ -101,7 +101,7 @@ class IdentityVerificationAttemptClassifier
 
     /**
      * Events that prove a manual request was paid (the unit of a manual attempt).
-     * closed_after_mp_success and an admin "closed" override can hit unpaid requests, so they do not count.
+     * closed_after_mp_success, closed_after_user_verified, and an admin "closed" override can hit unpaid requests, so they do not count.
      *
      * @var array<string, true|list<string>>
      */
