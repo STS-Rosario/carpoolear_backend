@@ -228,9 +228,14 @@ class MercadoPagoServiceTest extends TestCase
             ]),
         ]);
 
+        $tier = new DonationTier([
+            'slug' => 'cafe',
+            'amount_cents' => 500000,
+        ]);
         $payment = new DonationPayment;
         $payment->id = 77;
         $payment->amount_cents = 500000;
+        $payment->setRelation('tier', $tier);
 
         $orderClient = new class
         {
@@ -263,7 +268,10 @@ class MercadoPagoServiceTest extends TestCase
         $this->assertSame('qr', $orderClient->payload['type']);
         $this->assertSame('5000.00', $orderClient->payload['total_amount']);
         $this->assertSame('donation_once_77', $orderClient->payload['external_reference']);
-        $this->assertSame('Donación a Carpoolear', $orderClient->payload['description']);
+        $this->assertSame('Donación Carpoolear - Café', $orderClient->payload['description']);
+        $this->assertSame('Donación Carpoolear - Café', $orderClient->payload['items'][0]['title']);
+        $this->assertSame('5000.00', $orderClient->payload['items'][0]['unit_price']);
+        $this->assertStringStartsNotWith('Club Carpoolear', $orderClient->payload['description']);
         $this->assertSame('carpooleardonacionpos1', $orderClient->payload['config']['qr']['external_pos_id']);
         $this->assertSame('dynamic', $orderClient->payload['config']['qr']['mode']);
     }
@@ -496,6 +504,77 @@ class MercadoPagoServiceTest extends TestCase
         $this->assertSame('https://custom/success', $service->capturedPayload['back_urls']['success']);
     }
 
+    public function test_one_time_platform_donation_preference_names_the_tier_and_charges_that_amount(): void
+    {
+        config([
+            'carpoolear.frontend_url' => 'https://carpoolear.com.ar',
+            'services.mercadopago.reference_salt' => 'salt',
+        ]);
+
+        $cases = [
+            ['slug' => 'cafe', 'amount_cents' => 500000, 'title' => 'Donación Carpoolear - Café', 'price' => 5000.0],
+            ['slug' => 'beer', 'amount_cents' => 750000, 'title' => 'Donación Carpoolear - Pinta de cerveza', 'price' => 7500.0],
+            ['slug' => 'food', 'amount_cents' => 1200000, 'title' => 'Donación Carpoolear - Comida', 'price' => 12000.0],
+        ];
+
+        foreach ($cases as $case) {
+            $tier = new DonationTier([
+                'slug' => $case['slug'],
+                'amount_cents' => $case['amount_cents'],
+            ]);
+            $payment = new DonationPayment;
+            $payment->id = 15;
+            $payment->amount_cents = $case['amount_cents'];
+            $payment->user_id = 4;
+            $payment->setRelation('tier', $tier);
+
+            $service = new class extends MercadoPagoService
+            {
+                public array $capturedPayload = [];
+
+                public function createPaymentPreference(array $preferenceData)
+                {
+                    $this->capturedPayload = $preferenceData;
+
+                    return new Preference;
+                }
+            };
+
+            $service->createPaymentPreferenceForPlatformDonation($payment);
+
+            $item = $service->capturedPayload['items'][0];
+            $this->assertSame($case['title'], $item['title']);
+            $this->assertSame($case['price'], $item['unit_price']);
+            $this->assertStringStartsNotWith('Club Carpoolear', $item['title']);
+        }
+    }
+
+    public function test_recurring_plan_reason_names_club_carpoolear_and_the_tier(): void
+    {
+        config([
+            'app.url' => 'https://carpoolear.com.ar',
+            'carpoolear.frontend_url' => 'https://carpoolear.com.ar',
+        ]);
+
+        $service = new MercadoPagoService;
+        $cases = [
+            ['slug' => 'beer', 'amount_cents' => 750000, 'reason' => 'Club Carpoolear - Pinta de cerveza', 'amount' => 7500.0],
+            ['slug' => 'food', 'amount_cents' => 1200000, 'reason' => 'Club Carpoolear - Comida', 'amount' => 12000.0],
+        ];
+
+        foreach ($cases as $case) {
+            $tier = new DonationTier([
+                'slug' => $case['slug'],
+                'amount_cents' => $case['amount_cents'],
+            ]);
+            $payload = $service->buildPreapprovalPlanRequest($tier);
+
+            $this->assertSame($case['reason'], $payload['reason']);
+            $this->assertSame($case['amount'], $payload['auto_recurring']['transaction_amount']);
+            $this->assertStringStartsNotWith('Donación', $payload['reason']);
+        }
+    }
+
     public function test_create_preapproval_plan_sends_notification_url_and_welcome_back_url(): void
     {
         config([
@@ -520,7 +599,9 @@ class MercadoPagoServiceTest extends TestCase
             'https://carpoolear.com.ar/app/club-carpoolear/welcome?result=success',
             $payload['back_url']
         );
+        $this->assertSame('Club Carpoolear - Café', $payload['reason']);
         $this->assertSame(5000.0, $payload['auto_recurring']['transaction_amount']);
+        $this->assertStringStartsNotWith('Donación', $payload['reason']);
         $this->assertSame('ARS', $payload['auto_recurring']['currency_id']);
         $this->assertSame(1, $payload['auto_recurring']['frequency']);
         $this->assertSame('months', $payload['auto_recurring']['frequency_type']);
@@ -554,6 +635,38 @@ class MercadoPagoServiceTest extends TestCase
         );
         $this->assertStringNotContainsString('external_reference', $url);
         $this->assertNotNull($subscription->fresh()->external_reference);
+    }
+
+    public function test_get_preapproval_plan_returns_the_mercado_pago_plan(): void
+    {
+        config(['services.mercadopago.access_token' => 'test-access-token']);
+
+        Http::fake([
+            'api.mercadopago.com/preapproval_plan/stale-cafe-plan' => Http::response([
+                'id' => 'stale-cafe-plan',
+                'reason' => 'Donación mensual Carpoolear - cafe',
+                'auto_recurring' => ['transaction_amount' => 10000, 'currency_id' => 'ARS'],
+            ], 200),
+        ]);
+
+        $service = new MercadoPagoService;
+        $plan = $service->getPreapprovalPlan('stale-cafe-plan');
+
+        $this->assertSame('stale-cafe-plan', $plan['id']);
+        $this->assertSame(10000, $plan['auto_recurring']['transaction_amount']);
+    }
+
+    public function test_get_preapproval_plan_returns_null_when_mercado_pago_does_not_have_it(): void
+    {
+        config(['services.mercadopago.access_token' => 'test-access-token']);
+
+        Http::fake([
+            'api.mercadopago.com/preapproval_plan/missing-plan' => Http::response(['message' => 'not found'], 404),
+        ]);
+
+        $service = new MercadoPagoService;
+
+        $this->assertNull($service->getPreapprovalPlan('missing-plan'));
     }
 
     public function test_get_authorized_payment_fetches_invoice_from_mercado_pago_api(): void

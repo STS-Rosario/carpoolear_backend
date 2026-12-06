@@ -159,7 +159,7 @@ class QrPaymentCashRegisterTest extends TestCase
 
         $this->assertSame(self::DONATION_POS_EXTERNAL_ID, $orderClient->payload['config']['qr']['external_pos_id']);
         $this->assertSame('5000.00', $orderClient->payload['total_amount']);
-        $this->assertSame('Donación a Carpoolear', $orderClient->payload['description']);
+        $this->assertSame('Donación Carpoolear', $orderClient->payload['description']);
 
         $posPost = $this->recordedPostContaining('/pos');
         $this->assertSame('Donación a Carpoolear', $posPost['name']);

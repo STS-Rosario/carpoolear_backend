@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http;
 
 use Database\Seeders\DonationTierSeeder;
+use MercadoPago\Resources\PreApprovalPlan;
 use MercadoPago\Resources\Preference;
 use STS\Http\Middleware\UserAdmin;
 use STS\Models\DonationPayment;
@@ -173,6 +174,7 @@ class PlatformDonationApiTest extends TestCase
         $tier->update(['mp_preapproval_plan_id' => 'plan-test-123']);
 
         $this->mock(\STS\Services\MercadoPagoService::class, function ($mock) {
+            $mock->shouldReceive('getPreapprovalPlan')->andReturn(null);
             $mock->shouldReceive('createHashedExternalReferenceForPlatformDonation')
                 ->once()
                 ->andReturn('hash:encoded-monthly');
@@ -200,6 +202,129 @@ class PlatformDonationApiTest extends TestCase
         ]);
     }
 
+    public function test_checkout_monthly_replaces_a_cafe_plan_that_charges_a_different_amount(): void
+    {
+        $user = User::factory()->create();
+        $tier = DonationTier::where('slug', 'cafe')->firstOrFail();
+        $tier->update(['mp_preapproval_plan_id' => 'stale-cafe-plan']);
+
+        $plan = new PreApprovalPlan;
+        $plan->id = 'fresh-cafe-plan';
+
+        $this->mock(\STS\Services\MercadoPagoService::class, function ($mock) use ($plan) {
+            $mock->shouldReceive('getPreapprovalPlan')
+                ->once()
+                ->with('stale-cafe-plan')
+                ->andReturn([
+                    'id' => 'stale-cafe-plan',
+                    'reason' => 'Donación mensual Carpoolear - cafe',
+                    'auto_recurring' => ['transaction_amount' => 10000],
+                ]);
+            $mock->shouldReceive('createPreapprovalPlan')
+                ->once()
+                ->andReturn($plan);
+            $mock->shouldReceive('createHashedExternalReferenceForPlatformDonation')
+                ->once()
+                ->andReturn('hash:encoded-monthly');
+            $mock->shouldReceive('createPreapprovalCheckoutUrl')
+                ->once()
+                ->andReturn('https://mp.test/subscription');
+        });
+
+        $this->actingAs($user, 'api')
+            ->postJson('/api/donations/checkout/monthly', [
+                'tier_id' => $tier->id,
+                'source' => 'donate_page',
+            ])
+            ->assertOk()
+            ->assertJson(['init_point' => 'https://mp.test/subscription']);
+
+        $this->assertSame('fresh-cafe-plan', $tier->fresh()->mp_preapproval_plan_id);
+        $this->assertDatabaseHas('donation_subscriptions', [
+            'user_id' => $user->id,
+            'donation_tier_id' => $tier->id,
+            'mp_preapproval_plan_id' => 'fresh-cafe-plan',
+            'transaction_amount_cents' => 500000,
+        ]);
+    }
+
+    public function test_checkout_monthly_replaces_a_plan_that_still_uses_the_old_donation_label(): void
+    {
+        $user = User::factory()->create();
+        $tier = DonationTier::where('slug', 'cafe')->firstOrFail();
+        $tier->update(['mp_preapproval_plan_id' => 'old-label-cafe-plan']);
+
+        $plan = new PreApprovalPlan;
+        $plan->id = 'club-label-cafe-plan';
+
+        $this->mock(\STS\Services\MercadoPagoService::class, function ($mock) use ($plan) {
+            $mock->shouldReceive('getPreapprovalPlan')
+                ->once()
+                ->with('old-label-cafe-plan')
+                ->andReturn([
+                    'id' => 'old-label-cafe-plan',
+                    'reason' => 'Donación mensual Carpoolear - cafe',
+                    'auto_recurring' => ['transaction_amount' => 5000],
+                ]);
+            $mock->shouldReceive('createPreapprovalPlan')
+                ->once()
+                ->andReturn($plan);
+            $mock->shouldReceive('createHashedExternalReferenceForPlatformDonation')
+                ->once()
+                ->andReturn('hash:encoded-monthly');
+            $mock->shouldReceive('createPreapprovalCheckoutUrl')
+                ->once()
+                ->andReturn('https://mp.test/subscription');
+        });
+
+        $this->actingAs($user, 'api')
+            ->postJson('/api/donations/checkout/monthly', [
+                'tier_id' => $tier->id,
+            ])
+            ->assertOk();
+
+        $this->assertSame('club-label-cafe-plan', $tier->fresh()->mp_preapproval_plan_id);
+    }
+
+    public function test_checkout_monthly_keeps_a_plan_that_matches_the_tier_amount_and_club_label(): void
+    {
+        $user = User::factory()->create();
+        $tier = DonationTier::where('slug', 'cafe')->firstOrFail();
+        $tier->update(['mp_preapproval_plan_id' => 'current-cafe-plan']);
+
+        $this->mock(\STS\Services\MercadoPagoService::class, function ($mock) {
+            $mock->shouldReceive('getPreapprovalPlan')
+                ->once()
+                ->with('current-cafe-plan')
+                ->andReturn([
+                    'id' => 'current-cafe-plan',
+                    'reason' => 'Club Carpoolear - Café',
+                    'auto_recurring' => ['transaction_amount' => 5000],
+                ]);
+            $mock->shouldReceive('createPreapprovalPlan')->never();
+            $mock->shouldReceive('createHashedExternalReferenceForPlatformDonation')
+                ->once()
+                ->andReturn('hash:encoded-monthly');
+            $mock->shouldReceive('createPreapprovalCheckoutUrl')
+                ->once()
+                ->andReturn('https://mp.test/subscription');
+        });
+
+        $this->actingAs($user, 'api')
+            ->postJson('/api/donations/checkout/monthly', [
+                'tier_id' => $tier->id,
+                'source' => 'donate_page',
+            ])
+            ->assertOk();
+
+        $this->assertSame('current-cafe-plan', $tier->fresh()->mp_preapproval_plan_id);
+        $this->assertDatabaseHas('donation_subscriptions', [
+            'user_id' => $user->id,
+            'mp_preapproval_plan_id' => 'current-cafe-plan',
+            'transaction_amount_cents' => 500000,
+        ]);
+    }
+
     public function test_checkout_monthly_guest_requires_a_user(): void
     {
         $this->postJson('/api/donations/checkout/monthly', [
@@ -215,6 +340,7 @@ class PlatformDonationApiTest extends TestCase
         $tier->update(['mp_preapproval_plan_id' => 'plan-test-guest']);
 
         $this->mock(\STS\Services\MercadoPagoService::class, function ($mock) {
+            $mock->shouldReceive('getPreapprovalPlan')->andReturn(null);
             $mock->shouldReceive('createHashedExternalReferenceForPlatformDonation')
                 ->once()
                 ->andReturn('hash:encoded-monthly-guest');
