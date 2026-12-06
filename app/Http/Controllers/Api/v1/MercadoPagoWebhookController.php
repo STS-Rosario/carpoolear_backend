@@ -1047,7 +1047,10 @@ class MercadoPagoWebhookController extends Controller
         }
 
         $description = $mpPayment['description'] ?? '';
-        if (is_string($description) && str_starts_with($description, 'Donación mensual Carpoolear')) {
+        if (is_string($description) && (
+            str_starts_with($description, 'Club Carpoolear')
+            || str_starts_with($description, 'Donación mensual Carpoolear')
+        )) {
             return true;
         }
 
