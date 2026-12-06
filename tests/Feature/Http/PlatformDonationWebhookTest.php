@@ -904,6 +904,8 @@ class PlatformDonationWebhookTest extends TestCase
 
     public function test_payment_created_with_club_carpoolear_description_resolves_preapproval_via_invoice_search(): void
     {
+        Queue::fake();
+
         $user = User::factory()->create();
         $preapprovalId = '2aaba7fe9f9d40348e4020ccd2e6f494';
         $subscription = $this->authorizedClubSubscription($user, $preapprovalId);
@@ -955,6 +957,37 @@ class PlatformDonationWebhookTest extends TestCase
             'status' => 'approved',
             'amount_cents' => 500000,
         ]);
+    }
+
+    public function test_one_time_donation_description_is_not_recorded_as_a_club_charge(): void
+    {
+        $paymentId = 181937405311;
+        $this->stubMercadoPagoPayments([
+            $paymentId => [
+                'id' => $paymentId,
+                'status' => 'approved',
+                'transaction_amount' => 5000.0,
+                'external_reference' => '',
+                'preapproval_id' => null,
+                'metadata' => [],
+                'description' => 'Donación Carpoolear - Café',
+                'point_of_interaction' => ['type' => 'CHECKOUT'],
+                'date_approved' => '2026-10-02T03:01:00.000-00:00',
+            ],
+        ]);
+
+        $headers = $this->signatureHeaders((string) $paymentId, 'req-once-label-payment', 'wh-secret-test');
+
+        $this->postJson('/webhooks/mercadopago?'.http_build_query([
+            'data.id' => (string) $paymentId,
+            'type' => 'payment',
+        ]), [
+            'action' => 'payment.created',
+            'type' => 'payment',
+        ], $headers)
+            ->assertOk();
+
+        $this->assertDatabaseCount('donation_subscription_charges', 0);
     }
 
     public function test_payment_created_with_subscriptions_type_resolves_preapproval_via_invoice_search(): void
