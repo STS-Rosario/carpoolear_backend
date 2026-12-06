@@ -498,7 +498,7 @@ class PlatformDonationService
             if (! is_array($remotePlan)) {
                 return;
             }
-            if (PlatformDonationMercadoPagoLabel::planMatchesTier($remotePlan, $tier)) {
+            if ($this->preapprovalPlanMatchesTier($remotePlan, $tier)) {
                 return;
             }
         }
@@ -506,6 +506,18 @@ class PlatformDonationService
         $plan = $this->mercadoPagoService->createPreapprovalPlan($tier);
         $tier->mp_preapproval_plan_id = $plan->id ?? null;
         $tier->save();
+    }
+
+    /**
+     * @param  array<string, mixed>  $plan
+     */
+    private function preapprovalPlanMatchesTier(array $plan, DonationTier $tier): bool
+    {
+        $amount = (float) ($plan['auto_recurring']['transaction_amount'] ?? 0);
+        $expected = ((float) $tier->amount_cents) / 100;
+
+        return abs($amount - $expected) < 0.001
+            && ($plan['reason'] ?? '') === PlatformDonationMercadoPagoLabel::recurringReason($tier);
     }
 
     /**

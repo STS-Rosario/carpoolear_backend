@@ -24,18 +24,6 @@ class PlatformDonationMercadoPagoLabel
         return self::RECURRING_PREFIX.' - '.self::categoryName($tier);
     }
 
-    /**
-     * @param  array<string, mixed>  $plan
-     */
-    public static function planMatchesTier(array $plan, DonationTier $tier): bool
-    {
-        $amount = (float) ($plan['auto_recurring']['transaction_amount'] ?? 0);
-        $expected = ((float) $tier->amount_cents) / 100;
-
-        return abs($amount - $expected) < 0.001
-            && ($plan['reason'] ?? '') === self::recurringReason($tier);
-    }
-
     public static function isRecurringDescription(string $description): bool
     {
         return str_starts_with($description, self::RECURRING_PREFIX)
