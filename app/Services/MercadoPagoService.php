@@ -20,6 +20,18 @@ class MercadoPagoService
 {
     private const MANUAL_VALIDATION_ITEM_TITLE = 'Validación manual de identidad Carpoolear';
 
+    private const PURPOSE_STORE_EXTERNAL_ID = 'CARPOOLEAR';
+
+    private const PURPOSE_STORE_NAME = 'Carpoolear';
+
+    private const UN_LITRO_POS_EXTERNAL_ID = 'carpoolearunlitropos1';
+
+    private const UN_LITRO_POS_NAME = 'Un litro para Carpoolear';
+
+    private const DONATION_POS_EXTERNAL_ID = 'carpooleardonacionpos1';
+
+    private const DONATION_POS_NAME = 'Donación a Carpoolear';
+
     private $accessToken;
 
     private $client;
@@ -302,8 +314,10 @@ class MercadoPagoService
         $order = $this->createQrOrder(
             $amountInCents,
             'trip_sellado_'.$trip->id,
-            'Un litro para Carpoolear',
+            self::UN_LITRO_POS_NAME,
             'sellado_qr_'.$trip->id.'_'.uniqid('', true),
+            self::UN_LITRO_POS_EXTERNAL_ID,
+            self::UN_LITRO_POS_NAME,
         );
 
         return [
@@ -324,8 +338,10 @@ class MercadoPagoService
         $order = $this->createQrOrder(
             (int) $payment->amount_cents,
             'donation_once_'.$payment->id,
-            'Donación a Carpoolear',
+            self::DONATION_POS_NAME,
             'donation_qr_'.$payment->id.'_'.uniqid('', true),
+            self::DONATION_POS_EXTERNAL_ID,
+            self::DONATION_POS_NAME,
         );
 
         return [
@@ -335,6 +351,92 @@ class MercadoPagoService
         ];
     }
 
+    private function ensurePurposeCashRegister(string $accessToken, string $posExternalId, string $posName): void
+    {
+        $existing = Http::withToken($accessToken)
+            ->acceptJson()
+            ->get('https://api.mercadopago.com/pos', ['external_id' => $posExternalId]);
+        if (! $existing->successful()) {
+            throw new \RuntimeException('Mercado Pago cash register lookup failed: '.$existing->body());
+        }
+        $results = $existing->json('results');
+        if (is_array($results) && $results !== []) {
+            return;
+        }
+
+        $storeId = $this->ensureCarpoolearStore($accessToken);
+        $created = Http::withToken($accessToken)
+            ->acceptJson()
+            ->withHeaders(['X-Idempotency-Key' => 'qr-pos-'.$posExternalId])
+            ->post('https://api.mercadopago.com/v2/pos', [
+                'name' => $posName,
+                'store_id' => $storeId,
+                'external_id' => $posExternalId,
+            ]);
+        if (! $created->successful()) {
+            throw new \RuntimeException('Mercado Pago cash register creation failed: '.$created->body());
+        }
+    }
+
+    private function ensureCarpoolearStore(string $accessToken): string
+    {
+        $user = Http::withToken($accessToken)->acceptJson()->get('https://api.mercadopago.com/users/me');
+        if (! $user->successful() || ! $user->json('id')) {
+            throw new \RuntimeException('Mercado Pago user lookup failed: '.$user->body());
+        }
+        $userId = $user->json('id');
+
+        $search = Http::withToken($accessToken)->acceptJson()->get(
+            'https://api.mercadopago.com/users/'.$userId.'/stores/search',
+            ['external_id' => self::PURPOSE_STORE_EXTERNAL_ID]
+        );
+        if (! $search->successful()) {
+            throw new \RuntimeException('Mercado Pago store lookup failed: '.$search->body());
+        }
+        $stores = $search->json('results');
+        if (is_array($stores) && $stores !== []) {
+            return (string) $stores[0]['id'];
+        }
+
+        $manualExternalId = (string) config('carpoolear.qr_payment_pos_external_id', '');
+        $manual = Http::withToken($accessToken)->acceptJson()->get('https://api.mercadopago.com/pos', [
+            'external_id' => $manualExternalId,
+        ]);
+        $manualPos = is_array($manual->json('results')) ? ($manual->json('results')[0] ?? null) : null;
+        if (! is_array($manualPos) || empty($manualPos['store_id'])) {
+            throw new \RuntimeException('Mercado Pago manual validation store could not be copied.');
+        }
+
+        $store = Http::withToken($accessToken)->acceptJson()->get(
+            'https://api.mercadopago.com/users/'.$userId.'/stores/'.$manualPos['store_id']
+        );
+        $location = $store->json('location');
+        if (! is_array($location)) {
+            throw new \RuntimeException('Mercado Pago manual validation store has no location.');
+        }
+
+        $created = Http::withToken($accessToken)->acceptJson()->post(
+            'https://api.mercadopago.com/users/'.$userId.'/stores',
+            [
+                'name' => self::PURPOSE_STORE_NAME,
+                'external_id' => self::PURPOSE_STORE_EXTERNAL_ID,
+                'location' => [
+                    'street_number' => (string) ($location['street_number'] ?? ''),
+                    'street_name' => (string) ($location['street_name'] ?? ''),
+                    'city_name' => (string) ($location['city_name'] ?? ''),
+                    'state_name' => (string) ($location['state_name'] ?? ''),
+                    'latitude' => $location['latitude'] ?? null,
+                    'longitude' => $location['longitude'] ?? null,
+                ],
+            ]
+        );
+        if (! $created->successful() || ! $created->json('id')) {
+            throw new \RuntimeException('Mercado Pago store creation failed: '.$created->body());
+        }
+
+        return (string) $created->json('id');
+    }
+
     /**
      * @return array{order_id: string, qr_data: string, mp_payment_id: string|null}
      */
@@ -342,20 +444,26 @@ class MercadoPagoService
         int $amountInCents,
         string $externalReference,
         string $description,
-        string $idempotencyKey
+        string $idempotencyKey,
+        ?string $posExternalId = null,
+        ?string $posName = null
     ): array {
         $qrAccessToken = config('services.mercadopago.qr_payment_access_token', '');
         if ($qrAccessToken === '' || $qrAccessToken === null) {
             throw new \InvalidArgumentException('Mercado Pago QR payment access token is not configured (MERCADO_PAGO_QR_PAYMENT_ACCESS_TOKEN)');
         }
-        $posExternalId = config('carpoolear.qr_payment_pos_external_id', '');
-        if ($posExternalId === '' || $posExternalId === null) {
-            throw new \InvalidArgumentException('QR POS external_id is not configured');
-        }
         if ($amountInCents < 1500) {
             throw new \InvalidArgumentException(
                 'Mercado Pago QR orders require amount >= 15.00. Got '.($amountInCents / 100).'.'
             );
+        }
+        if ($posExternalId === null) {
+            $posExternalId = config('carpoolear.qr_payment_pos_external_id', '');
+        } else {
+            $this->ensurePurposeCashRegister($qrAccessToken, $posExternalId, (string) $posName);
+        }
+        if ($posExternalId === '' || $posExternalId === null) {
+            throw new \InvalidArgumentException('QR POS external_id is not configured');
         }
 
         $amount = number_format(floatval($amountInCents) / 100, 2, '.', '');
