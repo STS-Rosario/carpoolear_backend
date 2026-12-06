@@ -529,6 +529,41 @@ class MercadoPagoService
     }
 
     /**
+     * @return array<string, mixed>|null
+     */
+    public function getPreapprovalPlan(string $planId): ?array
+    {
+        $this->ensureConfigured();
+
+        try {
+            $response = Http::withToken($this->accessToken)
+                ->acceptJson()
+                ->get('https://api.mercadopago.com/preapproval_plan/'.$planId);
+
+            if (! $response->successful()) {
+                \Log::error('MercadoPago getPreapprovalPlan error', [
+                    'plan_id' => $planId,
+                    'status' => $response->status(),
+                    'response' => $response->body(),
+                ]);
+
+                return null;
+            }
+
+            $payload = $response->json();
+
+            return is_array($payload) ? $payload : null;
+        } catch (\Throwable $e) {
+            \Log::error('MercadoPago getPreapprovalPlan error', [
+                'plan_id' => $planId,
+                'message' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
      * Build hosted checkout URL for a tier's shared Mercado Pago preapproval plan.
      *
      * All users on the same tier (cafe, beer, food) share one plan id on donation_tiers.
