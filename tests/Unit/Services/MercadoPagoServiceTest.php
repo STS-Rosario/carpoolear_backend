@@ -607,6 +607,38 @@ class MercadoPagoServiceTest extends TestCase
         $this->assertNotNull($subscription->fresh()->external_reference);
     }
 
+    public function test_get_preapproval_plan_returns_the_mercado_pago_plan(): void
+    {
+        config(['services.mercadopago.access_token' => 'test-access-token']);
+
+        Http::fake([
+            'api.mercadopago.com/preapproval_plan/stale-cafe-plan' => Http::response([
+                'id' => 'stale-cafe-plan',
+                'reason' => 'Donación mensual Carpoolear - cafe',
+                'auto_recurring' => ['transaction_amount' => 10000, 'currency_id' => 'ARS'],
+            ], 200),
+        ]);
+
+        $service = new MercadoPagoService;
+        $plan = $service->getPreapprovalPlan('stale-cafe-plan');
+
+        $this->assertSame('stale-cafe-plan', $plan['id']);
+        $this->assertSame(10000, $plan['auto_recurring']['transaction_amount']);
+    }
+
+    public function test_get_preapproval_plan_returns_null_when_mercado_pago_does_not_have_it(): void
+    {
+        config(['services.mercadopago.access_token' => 'test-access-token']);
+
+        Http::fake([
+            'api.mercadopago.com/preapproval_plan/missing-plan' => Http::response(['message' => 'not found'], 404),
+        ]);
+
+        $service = new MercadoPagoService;
+
+        $this->assertNull($service->getPreapprovalPlan('missing-plan'));
+    }
+
     public function test_get_authorized_payment_fetches_invoice_from_mercado_pago_api(): void
     {
         config(['services.mercadopago.access_token' => 'test-access-token']);

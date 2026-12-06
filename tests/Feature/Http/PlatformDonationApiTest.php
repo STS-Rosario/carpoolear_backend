@@ -174,6 +174,7 @@ class PlatformDonationApiTest extends TestCase
         $tier->update(['mp_preapproval_plan_id' => 'plan-test-123']);
 
         $this->mock(\STS\Services\MercadoPagoService::class, function ($mock) {
+            $mock->shouldReceive('getPreapprovalPlan')->andReturn(null);
             $mock->shouldReceive('createHashedExternalReferenceForPlatformDonation')
                 ->once()
                 ->andReturn('hash:encoded-monthly');
@@ -339,6 +340,7 @@ class PlatformDonationApiTest extends TestCase
         $tier->update(['mp_preapproval_plan_id' => 'plan-test-guest']);
 
         $this->mock(\STS\Services\MercadoPagoService::class, function ($mock) {
+            $mock->shouldReceive('getPreapprovalPlan')->andReturn(null);
             $mock->shouldReceive('createHashedExternalReferenceForPlatformDonation')
                 ->once()
                 ->andReturn('hash:encoded-monthly-guest');
