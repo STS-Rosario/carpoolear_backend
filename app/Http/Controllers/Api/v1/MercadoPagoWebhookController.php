@@ -21,6 +21,7 @@ use STS\Services\IdentityVerificationOutcome;
 use STS\Services\Logic\ConversationsManager;
 use STS\Services\Logic\TripsManager;
 use STS\Services\MercadoPagoService;
+use STS\Services\PlatformDonationMercadoPagoLabel;
 use STS\Services\PlatformDonationService;
 use STS\Services\SelladoPaymentApplier;
 
@@ -1047,10 +1048,7 @@ class MercadoPagoWebhookController extends Controller
         }
 
         $description = $mpPayment['description'] ?? '';
-        if (is_string($description) && (
-            str_starts_with($description, 'Club Carpoolear')
-            || str_starts_with($description, 'Donación mensual Carpoolear')
-        )) {
+        if (is_string($description) && PlatformDonationMercadoPagoLabel::isRecurringDescription($description)) {
             return true;
         }
 

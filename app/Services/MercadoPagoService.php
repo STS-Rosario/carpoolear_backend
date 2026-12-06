@@ -325,7 +325,7 @@ class MercadoPagoService
         $order = $this->createQrOrder(
             (int) $payment->amount_cents,
             'donation_once_'.$payment->id,
-            $this->oneTimeDonationTitle($payment->tier),
+            PlatformDonationMercadoPagoLabel::oneTimeTitle($payment->tier),
             'donation_qr_'.$payment->id.'_'.uniqid('', true),
         );
 
@@ -457,7 +457,7 @@ class MercadoPagoService
         $preferenceData = [
             'items' => [
                 [
-                    'title' => $this->oneTimeDonationTitle($payment->tier),
+                    'title' => PlatformDonationMercadoPagoLabel::oneTimeTitle($payment->tier),
                     'quantity' => 1,
                     'unit_price' => floatval($payment->amount_cents) / 100,
                     'currency_id' => 'ARS',
@@ -491,31 +491,6 @@ class MercadoPagoService
         return $baseUrl.'/app/club-carpoolear/welcome?result='.$normalizedResult;
     }
 
-    public function oneTimeDonationTitle(?DonationTier $tier): string
-    {
-        $category = $this->donationCategoryLabel($tier);
-
-        return $category === null
-            ? 'Donación Carpoolear'
-            : 'Donación Carpoolear - '.$category;
-    }
-
-    public function recurringDonationReason(DonationTier $tier): string
-    {
-        return 'Club Carpoolear - '.$this->donationCategoryLabel($tier);
-    }
-
-    private function donationCategoryLabel(?DonationTier $tier): ?string
-    {
-        return match ($tier?->slug) {
-            'cafe' => 'Café',
-            'beer' => 'Pinta de cerveza',
-            'food' => 'Comida',
-            null, '' => null,
-            default => $tier->slug,
-        };
-    }
-
     /**
      * Payload for Mercado Pago preapproval plan creation.
      *
@@ -527,7 +502,7 @@ class MercadoPagoService
         $baseUrl = rtrim((string) config('app.url'), '/');
 
         return [
-            'reason' => $this->recurringDonationReason($tier),
+            'reason' => PlatformDonationMercadoPagoLabel::recurringReason($tier),
             'auto_recurring' => [
                 'frequency' => 1,
                 'frequency_type' => 'months',
