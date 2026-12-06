@@ -146,11 +146,7 @@ class PlatformDonationService
         $tier = $this->resolveTier($data);
         // One Mercado Pago preapproval *plan* per tier (shared price template). Each user still
         // gets their own MP preapproval/subscription row after they complete hosted checkout.
-        if (empty($tier->mp_preapproval_plan_id)) {
-            $plan = $this->mercadoPagoService->createPreapprovalPlan($tier);
-            $tier->mp_preapproval_plan_id = $plan->id ?? null;
-            $tier->save();
-        }
+        $this->ensureCurrentPreapprovalPlan($tier);
 
         $subscription = DonationSubscription::create([
             'user_id' => $user->id,
@@ -488,6 +484,40 @@ class PlatformDonationService
             'active_subscriptions' => $activeSubscriptions,
             'estimated_mrr_cents' => $mrrCents,
         ];
+    }
+
+    /**
+     * Reuse the tier plan only when Mercado Pago still charges the current amount
+     * under the Club Carpoolear label. A failed lookup keeps the stored plan.
+     */
+    private function ensureCurrentPreapprovalPlan(DonationTier $tier): void
+    {
+        $planId = $tier->mp_preapproval_plan_id;
+        if (! empty($planId)) {
+            $remotePlan = $this->mercadoPagoService->getPreapprovalPlan((string) $planId);
+            if (! is_array($remotePlan)) {
+                return;
+            }
+            if ($this->preapprovalPlanMatchesTier($remotePlan, $tier)) {
+                return;
+            }
+        }
+
+        $plan = $this->mercadoPagoService->createPreapprovalPlan($tier);
+        $tier->mp_preapproval_plan_id = $plan->id ?? null;
+        $tier->save();
+    }
+
+    /**
+     * @param  array<string, mixed>  $plan
+     */
+    private function preapprovalPlanMatchesTier(array $plan, DonationTier $tier): bool
+    {
+        $amount = (float) ($plan['auto_recurring']['transaction_amount'] ?? 0);
+        $expected = ((float) $tier->amount_cents) / 100;
+
+        return abs($amount - $expected) < 0.001
+            && ($plan['reason'] ?? '') === PlatformDonationMercadoPagoLabel::recurringReason($tier);
     }
 
     /**

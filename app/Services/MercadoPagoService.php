@@ -321,10 +321,11 @@ class MercadoPagoService
      */
     public function createQrOrderForPlatformDonation(DonationPayment $payment): array
     {
+        $payment->loadMissing('tier');
         $order = $this->createQrOrder(
             (int) $payment->amount_cents,
             'donation_once_'.$payment->id,
-            'Donación a Carpoolear',
+            PlatformDonationMercadoPagoLabel::oneTimeTitle($payment->tier),
             'donation_qr_'.$payment->id.'_'.uniqid('', true),
         );
 
@@ -456,7 +457,7 @@ class MercadoPagoService
         $preferenceData = [
             'items' => [
                 [
-                    'title' => 'Donación a Carpoolear',
+                    'title' => PlatformDonationMercadoPagoLabel::oneTimeTitle($payment->tier),
                     'quantity' => 1,
                     'unit_price' => floatval($payment->amount_cents) / 100,
                     'currency_id' => 'ARS',
@@ -501,7 +502,7 @@ class MercadoPagoService
         $baseUrl = rtrim((string) config('app.url'), '/');
 
         return [
-            'reason' => 'Donación mensual Carpoolear - '.$tier->slug,
+            'reason' => PlatformDonationMercadoPagoLabel::recurringReason($tier),
             'auto_recurring' => [
                 'frequency' => 1,
                 'frequency_type' => 'months',
@@ -525,6 +526,41 @@ class MercadoPagoService
         $requestOptions->setAccessToken($this->accessToken);
 
         return $client->create($this->buildPreapprovalPlanRequest($tier), $requestOptions);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getPreapprovalPlan(string $planId): ?array
+    {
+        $this->ensureConfigured();
+
+        try {
+            $response = Http::withToken($this->accessToken)
+                ->acceptJson()
+                ->get('https://api.mercadopago.com/preapproval_plan/'.$planId);
+
+            if (! $response->successful()) {
+                \Log::error('MercadoPago getPreapprovalPlan error', [
+                    'plan_id' => $planId,
+                    'status' => $response->status(),
+                    'response' => $response->body(),
+                ]);
+
+                return null;
+            }
+
+            $payload = $response->json();
+
+            return is_array($payload) ? $payload : null;
+        } catch (\Throwable $e) {
+            \Log::error('MercadoPago getPreapprovalPlan error', [
+                'plan_id' => $planId,
+                'message' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
     }
 
     /**
