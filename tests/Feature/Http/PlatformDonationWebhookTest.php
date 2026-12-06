@@ -902,6 +902,61 @@ class PlatformDonationWebhookTest extends TestCase
         ]);
     }
 
+    public function test_payment_created_with_club_carpoolear_description_resolves_preapproval_via_invoice_search(): void
+    {
+        $user = User::factory()->create();
+        $preapprovalId = '2aaba7fe9f9d40348e4020ccd2e6f494';
+        $subscription = $this->authorizedClubSubscription($user, $preapprovalId);
+
+        $paymentId = 181937405310;
+        $this->stubMercadoPagoPayments([
+            $paymentId => [
+                'id' => $paymentId,
+                'status' => 'approved',
+                'status_detail' => 'accredited',
+                'transaction_amount' => 5000.0,
+                'external_reference' => null,
+                'preapproval_id' => null,
+                'metadata' => [],
+                'description' => 'Club Carpoolear - Café',
+                'point_of_interaction' => ['type' => 'CHECKOUT'],
+                'date_approved' => '2026-10-02T03:01:00.000-00:00',
+            ],
+        ]);
+
+        $this->mock(\STS\Services\MercadoPagoService::class, function ($mock) use ($paymentId, $preapprovalId) {
+            $mock->shouldReceive('searchAuthorizedPayments')
+                ->once()
+                ->with(['payment_id' => (string) $paymentId])
+                ->andReturn([
+                    [
+                        'id' => 7032480116,
+                        'preapproval_id' => $preapprovalId,
+                        'payment' => ['id' => $paymentId, 'status' => 'approved'],
+                    ],
+                ]);
+            $mock->shouldReceive('getPreapproval')->never();
+        });
+
+        $headers = $this->signatureHeaders((string) $paymentId, 'req-club-label-payment', 'wh-secret-test');
+
+        $this->postJson('/webhooks/mercadopago?'.http_build_query([
+            'data.id' => (string) $paymentId,
+            'type' => 'payment',
+        ]), [
+            'action' => 'payment.created',
+            'type' => 'payment',
+        ], $headers)
+            ->assertOk();
+
+        $this->assertDatabaseHas('donation_subscription_charges', [
+            'donation_subscription_id' => $subscription->id,
+            'mp_payment_id' => (string) $paymentId,
+            'status' => 'approved',
+            'amount_cents' => 500000,
+        ]);
+    }
+
     public function test_payment_created_with_subscriptions_type_resolves_preapproval_via_invoice_search(): void
     {
         $user = User::factory()->create();
