@@ -302,8 +302,10 @@ class MercadoPagoService
         $order = $this->createQrOrder(
             $amountInCents,
             'trip_sellado_'.$trip->id,
-            'Un litro para Carpoolear',
+            QrPaymentCashRegister::UN_LITRO_POS_NAME,
             'sellado_qr_'.$trip->id.'_'.uniqid('', true),
+            QrPaymentCashRegister::UN_LITRO_POS_EXTERNAL_ID,
+            QrPaymentCashRegister::UN_LITRO_POS_NAME,
         );
 
         return [
@@ -327,6 +329,8 @@ class MercadoPagoService
             'donation_once_'.$payment->id,
             PlatformDonationMercadoPagoLabel::oneTimeTitle($payment->tier),
             'donation_qr_'.$payment->id.'_'.uniqid('', true),
+            QrPaymentCashRegister::DONATION_POS_EXTERNAL_ID,
+            QrPaymentCashRegister::DONATION_POS_NAME,
         );
 
         return [
@@ -343,20 +347,26 @@ class MercadoPagoService
         int $amountInCents,
         string $externalReference,
         string $description,
-        string $idempotencyKey
+        string $idempotencyKey,
+        ?string $posExternalId = null,
+        ?string $posName = null
     ): array {
         $qrAccessToken = config('services.mercadopago.qr_payment_access_token', '');
         if ($qrAccessToken === '' || $qrAccessToken === null) {
             throw new \InvalidArgumentException('Mercado Pago QR payment access token is not configured (MERCADO_PAGO_QR_PAYMENT_ACCESS_TOKEN)');
         }
-        $posExternalId = config('carpoolear.qr_payment_pos_external_id', '');
-        if ($posExternalId === '' || $posExternalId === null) {
-            throw new \InvalidArgumentException('QR POS external_id is not configured');
-        }
         if ($amountInCents < 1500) {
             throw new \InvalidArgumentException(
                 'Mercado Pago QR orders require amount >= 15.00. Got '.($amountInCents / 100).'.'
             );
+        }
+        if ($posExternalId === null) {
+            $posExternalId = config('carpoolear.qr_payment_pos_external_id', '');
+        } else {
+            (new QrPaymentCashRegister)->ensure($qrAccessToken, $posExternalId, (string) $posName);
+        }
+        if ($posExternalId === '' || $posExternalId === null) {
+            throw new \InvalidArgumentException('QR POS external_id is not configured');
         }
 
         $amount = number_format(floatval($amountInCents) / 100, 2, '.', '');

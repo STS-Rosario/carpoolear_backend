@@ -217,6 +217,16 @@ class MercadoPagoServiceTest extends TestCase
             'services.mercadopago.qr_payment_access_token' => 'qr-token',
             'carpoolear.qr_payment_pos_external_id' => 'POS-1',
         ]);
+        Http::fake([
+            'api.mercadopago.com/pos*' => Http::response([
+                'results' => [[
+                    'id' => 20,
+                    'external_id' => 'carpooleardonacionpos1',
+                    'name' => 'Donación a Carpoolear',
+                    'store_id' => '900',
+                ]],
+            ]),
+        ]);
 
         $tier = new DonationTier([
             'slug' => 'cafe',
@@ -262,7 +272,7 @@ class MercadoPagoServiceTest extends TestCase
         $this->assertSame('Donación Carpoolear - Café', $orderClient->payload['items'][0]['title']);
         $this->assertSame('5000.00', $orderClient->payload['items'][0]['unit_price']);
         $this->assertStringStartsNotWith('Club Carpoolear', $orderClient->payload['description']);
-        $this->assertSame('POS-1', $orderClient->payload['config']['qr']['external_pos_id']);
+        $this->assertSame('carpooleardonacionpos1', $orderClient->payload['config']['qr']['external_pos_id']);
         $this->assertSame('dynamic', $orderClient->payload['config']['qr']['mode']);
     }
 
@@ -272,6 +282,16 @@ class MercadoPagoServiceTest extends TestCase
             'services.mercadopago.qr_payment_access_token' => 'qr-token',
             'carpoolear.qr_payment_pos_external_id' => 'POS-1',
             'carpoolear.module_trip_creation_payment_amount_cents' => 160000,
+        ]);
+        Http::fake([
+            'api.mercadopago.com/pos*' => Http::response([
+                'results' => [[
+                    'id' => 21,
+                    'external_id' => 'carpoolearunlitropos1',
+                    'name' => 'Un litro para Carpoolear',
+                    'store_id' => '900',
+                ]],
+            ]),
         ]);
 
         $trip = Trip::factory()->make(['id' => 88]);
@@ -317,6 +337,16 @@ class MercadoPagoServiceTest extends TestCase
             'carpoolear.module_trip_creation_payment_amount_cents' => 160000,
             'carpoolear.frontend_url' => 'https://frontend.test/',
         ]);
+        Http::fake([
+            'api.mercadopago.com/pos*' => Http::response([
+                'results' => [[
+                    'id' => 21,
+                    'external_id' => 'carpoolearunlitropos1',
+                    'name' => 'Un litro para Carpoolear',
+                    'store_id' => '900',
+                ]],
+            ]),
+        ]);
 
         $trip = Trip::factory()->make(['id' => 101]);
 
@@ -347,7 +377,7 @@ class MercadoPagoServiceTest extends TestCase
 
         $this->assertSame(['qr'], array_keys($orderClient->payload['config']));
         $this->assertArrayNotHasKey('online', $orderClient->payload['config']);
-        $this->assertSame('POS-1', $orderClient->payload['config']['qr']['external_pos_id']);
+        $this->assertSame('carpoolearunlitropos1', $orderClient->payload['config']['qr']['external_pos_id']);
         $this->assertSame('dynamic', $orderClient->payload['config']['qr']['mode']);
     }
 
