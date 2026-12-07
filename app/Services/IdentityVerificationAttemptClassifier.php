@@ -89,6 +89,7 @@ class IdentityVerificationAttemptClassifier
         IdentityVerificationOutcome::NAME_SUCCEEDED => self::APPROVED,
         IdentityVerificationOutcome::NAME_FAILED => self::REJECTED,
         IdentityVerificationOutcome::NAME_CLOSED_AFTER_MP_SUCCESS => self::INCONCLUSIVE,
+        IdentityVerificationOutcome::NAME_CLOSED_AFTER_USER_VERIFIED => self::INCONCLUSIVE,
         IdentityVerificationOutcome::NAME_ADMIN_STATE_CHANGED => [
             'approved' => self::APPROVED,
             'rejected' => self::REJECTED,
@@ -100,7 +101,7 @@ class IdentityVerificationAttemptClassifier
 
     /**
      * Events that prove a manual request was paid (the unit of a manual attempt).
-     * closed_after_mp_success and an admin "closed" override can hit unpaid requests, so they do not count.
+     * closed_after_mp_success, closed_after_user_verified, and an admin "closed" override can hit unpaid requests, so they do not count.
      *
      * @var array<string, true|list<string>>
      */

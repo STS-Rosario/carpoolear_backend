@@ -270,6 +270,44 @@ class ManualIdentityVerificationTrackingTest extends TestCase
         ]);
     }
 
+    public function test_admin_approve_closes_sibling_open_manual_with_closed_after_user_verified(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create(['identity_validated' => false]);
+        $approvedRow = ManualIdentityValidation::create([
+            'user_id' => $user->id,
+            'paid' => true,
+            'paid_at' => now(),
+            'submitted_at' => now(),
+            'review_status' => ManualIdentityValidation::REVIEW_STATUS_PENDING,
+        ]);
+        $siblingRow = ManualIdentityValidation::create([
+            'user_id' => $user->id,
+            'paid' => true,
+            'paid_at' => now(),
+            'review_status' => ManualIdentityValidation::REVIEW_STATUS_AWAITING_PHOTOS,
+        ]);
+
+        $this->actingAs($admin, 'api');
+        $this->withoutMiddleware(UserAdmin::class);
+
+        $this->postJson('api/admin/manual-identity-validations/'.$approvedRow->id.'/review', [
+            'action' => 'approve',
+        ])->assertOk();
+
+        $user->refresh();
+        $this->assertTrue((bool) $user->identity_validated);
+        $this->assertSame('manual', (string) $user->identity_validation_type);
+        $this->assertSame(ManualIdentityValidation::REVIEW_STATUS_APPROVED, $approvedRow->fresh()->review_status);
+        $this->assertSame(ManualIdentityValidation::REVIEW_STATUS_CLOSED, $siblingRow->fresh()->review_status);
+        $this->assertDatabaseHas('identity_verification_events', [
+            'user_id' => $user->id,
+            'method' => 'manual',
+            'name' => IdentityVerificationOutcome::NAME_CLOSED_AFTER_USER_VERIFIED,
+            'related_id' => $siblingRow->id,
+        ]);
+    }
+
     public function test_mp_success_records_closed_after_mp_success_for_open_manuals(): void
     {
         $user = User::factory()->create(['identity_validated' => false]);

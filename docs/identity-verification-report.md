@@ -191,6 +191,7 @@ The class is given by the request's **latest state event**:
 | `payment_succeeded` (paid, no documents yet)     | `inconclusive`   |
 | `info_requested` (admin asked for more info)     | `inconclusive`   |
 | `closed_after_mp_success`                        | `inconclusive`   |
+| `closed_after_user_verified`                     | `inconclusive`   |
 | `admin_state_changed` → `awaiting_photos`        | `inconclusive`   |
 | `admin_state_changed` → `closed`                 | `inconclusive`   |
 
@@ -198,7 +199,7 @@ The class is given by the request's **latest state event**:
 
 **Inconclusive** = the paid request did not end in approval or rejection and is not waiting for an admin: the user paid but never sent the
 documents, we asked for more information and nothing came back, or the request was closed without a decision (e.g. automatically after
-a Mercado Pago success, or by an admin). It includes requests that are still in progress on the user's side.
+a Mercado Pago success, after the user became verified by another path, or by an admin). It includes requests that are still in progress on the user's side.
 
 **pending_review** = documents are in and an admin has to review them.
 
