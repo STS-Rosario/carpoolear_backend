@@ -78,6 +78,7 @@ class AdminRolePermissionsTest extends TestCase
         $this->assertNotContains(AdminPermission::BadgesManage, $granted);
         $this->assertNotContains(AdminPermission::CampaignsManage, $granted);
         $this->assertNotContains(AdminPermission::DonationsManage, $granted);
+        $this->assertNotContains(AdminPermission::IncomeReportView, $granted);
     }
 
     public function test_values_for_returns_permission_strings_for_helpdesk(): void
