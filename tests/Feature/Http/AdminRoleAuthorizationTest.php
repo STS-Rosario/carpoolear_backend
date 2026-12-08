@@ -71,6 +71,7 @@ class AdminRoleAuthorizationTest extends TestCase
         $this->getJson('api/admin/banned-users')->assertForbidden();
         $this->getJson('api/admin/maintenance/state')->assertForbidden();
         $this->getJson('api/admin/changelogs')->assertForbidden();
+        $this->getJson('api/admin/income-report?from=2026-11-01&to=2026-11-30')->assertForbidden();
         $this->getJson('api/admin/car-brands')->assertForbidden();
         $this->getJson('api/admin/trip-excess-contributions')->assertForbidden();
         $this->getJson('api/admin/identity-verification-stats')->assertForbidden();

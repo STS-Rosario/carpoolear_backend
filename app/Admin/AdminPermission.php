@@ -38,4 +38,5 @@ enum AdminPermission: string
     case BadgesManage = 'admin.badges.manage';
     case CampaignsManage = 'admin.campaigns.manage';
     case DonationsManage = 'admin.donations.manage';
+    case IncomeReportView = 'admin.income.report.view';
 }

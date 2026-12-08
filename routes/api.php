@@ -22,6 +22,7 @@ use STS\Http\Controllers\Api\Admin\DonationTierController as AdminDonationTierCo
 use STS\Http\Controllers\Api\Admin\IdentityVerificationReportController;
 use STS\Http\Controllers\Api\Admin\IdentityVerificationStatsController;
 use STS\Http\Controllers\Api\Admin\ImpersonationController as AdminImpersonationController;
+use STS\Http\Controllers\Api\Admin\IncomeReportController;
 use STS\Http\Controllers\Api\Admin\MaintenanceController;
 use STS\Http\Controllers\Api\Admin\ManualIdentityValidationCompletionsReportController;
 use STS\Http\Controllers\Api\Admin\ManualIdentityValidationController as AdminManualIdentityValidationController;
@@ -401,6 +402,7 @@ Route::middleware(['api'])->group(function () {
             Route::apiResource('support/reply-templates', AdminSupportReplyTemplateController::class)->except(['create', 'edit']);
         });
         Route::apiResource('changelogs', AdminChangelogController::class)->except(['create', 'edit'])->middleware('can:admin.changelogs.manage');
+        Route::get('income-report', [IncomeReportController::class, 'show'])->middleware('can:admin.income.report.view');
     });
 
     Route::post('campaigns/{campaign}/rewards/{reward}/purchase', [ApiCampaignRewardController::class, 'purchase'])->middleware('logged.optional');
