@@ -23,6 +23,7 @@ use STS\Http\Controllers\Api\Admin\IdentityVerificationReportController;
 use STS\Http\Controllers\Api\Admin\IdentityVerificationStatsController;
 use STS\Http\Controllers\Api\Admin\ImpersonationController as AdminImpersonationController;
 use STS\Http\Controllers\Api\Admin\MaintenanceController;
+use STS\Http\Controllers\Api\Admin\ManualIdentityValidationCompletionsReportController;
 use STS\Http\Controllers\Api\Admin\ManualIdentityValidationController as AdminManualIdentityValidationController;
 use STS\Http\Controllers\Api\Admin\MercadoPagoRejectedValidationController as AdminMercadoPagoRejectedValidationController;
 use STS\Http\Controllers\Api\Admin\RatingController as AdminRatingController;
@@ -349,6 +350,7 @@ Route::middleware(['api'])->group(function () {
             Route::post('users/{user}/cars', [AdminCarController::class, 'storeForUser']);
         });
         Route::middleware('can:admin.identity.manual.review')->group(function () {
+            Route::get('manual-identity-validation-completions-report', [ManualIdentityValidationCompletionsReportController::class, 'show']);
             Route::get('manual-identity-validations', [AdminManualIdentityValidationController::class, 'index']);
             Route::get('manual-identity-validations/{id}/image/{type}', [AdminManualIdentityValidationController::class, 'image'])->where('type', 'front|back|selfie');
             Route::get('manual-identity-validations/{id}', [AdminManualIdentityValidationController::class, 'show']);
