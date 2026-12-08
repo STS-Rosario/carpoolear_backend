@@ -43,6 +43,14 @@ class ManualIdentityValidation extends Model
         return array_merge(self::resolvedReviewStatuses(), ['approve', 'reject']);
     }
 
+    /**
+     * @return list<string>
+     */
+    public static function approvedReviewStatusValues(): array
+    {
+        return [self::REVIEW_STATUS_APPROVED, 'approve'];
+    }
+
     protected $fillable = [
         'user_id',
         'submitted_at',
