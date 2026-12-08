@@ -42,23 +42,6 @@ class GeoServiceTest extends TestCase
                 [-32.870771, -60.672757],
                 [-32.824045, -60.698163],
             ],
-            [
-                [-31.273659, -64.278703],
-                [-31.328809, -64.358354],
-                [-31.494651, -64.258791],
-                [-31.498749, -64.089189],
-                [-31.414989, -64.056917],
-                [-31.346403, -64.061724],
-                [-31.273659, -64.278703],
-            ],
-            [
-                [-37.793679, -57.450653],
-                [-37.856594, -57.762390],
-                [-38.021221, -57.879120],
-                [-38.229721, -57.693725],
-                [-38.052588, -57.475372],
-                [-37.793679, -57.450653],
-            ],
         ];
     }
 
@@ -113,16 +96,29 @@ class GeoServiceTest extends TestCase
         $inBuenosAires = [-34.6, -58.45];
 
         $this->assertTrue($this->geo->arePointsInPaidRoutes($inRosario, $inBuenosAires));
+        $this->assertTrue($this->geo->arePointsInPaidRoutes($inBuenosAires, $inRosario));
         $this->assertFalse($this->geo->arePointsInPaidRoutes($inRosario, [0.0, 0.0]));
     }
 
-    public function test_are_points_in_paid_routes_false_when_regions_have_no_billing_route_pair(): void
+    public function test_are_points_in_paid_routes_false_when_only_one_endpoint_is_a_paid_zone(): void
+    {
+        $inRosario = [-32.95, -60.68];
+        $inCordoba = [-31.4, -64.15];
+
+        $this->assertFalse($this->geo->arePointsInPaidRegions([$inRosario, $inCordoba]));
+        $this->assertFalse($this->geo->arePointsInPaidRoutes($inRosario, $inCordoba));
+        $this->assertFalse($this->geo->doStopsRequireSellado([$inRosario, $inCordoba]));
+    }
+
+    public function test_cordoba_and_mar_del_plata_are_not_paid_billing_zones(): void
     {
         $inCordoba = [-31.4, -64.15];
         $inMarDelPlata = [-38.0, -57.6];
 
-        $this->assertTrue($this->geo->arePointsInPaidRegions([$inCordoba, $inMarDelPlata]));
-        $this->assertFalse($this->geo->arePointsInPaidRoutes($inCordoba, $inMarDelPlata));
+        $this->assertFalse($this->geo->isPointInPaidZone($inCordoba));
+        $this->assertFalse($this->geo->isPointInPaidZone($inMarDelPlata));
+        $this->assertFalse($this->geo->arePointsInPaidRegions([$inCordoba, $inMarDelPlata]));
+        $this->assertFalse($this->geo->doStopsRequireSellado([$inCordoba, $inMarDelPlata]));
     }
 
     public function test_do_stops_require_sellado_requires_two_distinct_stops_in_a_paid_zone(): void
@@ -136,7 +132,22 @@ class GeoServiceTest extends TestCase
         $this->assertFalse($this->geo->doStopsRequireSellado([$inRosario]));
         $this->assertFalse($this->geo->doStopsRequireSellado([$inRosario, $outside, $outside]));
         $this->assertTrue($this->geo->doStopsRequireSellado([$inRosario, $inBuenosAires]));
+        $this->assertTrue($this->geo->doStopsRequireSellado([$inBuenosAires, $inRosario]));
         $this->assertTrue($this->geo->doStopsRequireSellado([$inRosario, $inBuenosAires, $outside]));
+    }
+
+    public function test_do_stops_require_sellado_false_for_pairs_outside_rosario_buenos_aires(): void
+    {
+        $inRosario = [-32.95, -60.68];
+        $inBuenosAires = [-34.6, -58.45];
+        $inCordoba = [-31.4, -64.15];
+        $inMarDelPlata = [-38.0, -57.6];
+        $inFunes = [-32.916, -60.811];
+
+        $this->assertFalse($this->geo->doStopsRequireSellado([$inBuenosAires, $inCordoba]));
+        $this->assertFalse($this->geo->doStopsRequireSellado([$inRosario, $inCordoba]));
+        $this->assertFalse($this->geo->doStopsRequireSellado([$inBuenosAires, $inMarDelPlata]));
+        $this->assertFalse($this->geo->doStopsRequireSellado([$inRosario, $inFunes]));
     }
 
     public function test_do_stops_require_sellado_false_when_paid_stops_share_the_same_polygon(): void
