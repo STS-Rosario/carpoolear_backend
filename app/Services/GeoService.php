@@ -65,21 +65,11 @@ class GeoService
         $this->paidRegions = [
             $buenosAires,
             $rosario,
-            $cordoba,
-            $marDelPlata,
         ];
 
         $this->paidRoutes = [
             [$rosario, $buenosAires],
             [$buenosAires, $rosario],
-            [$buenosAires, $cordoba],
-            [$cordoba, $buenosAires],
-            [$buenosAires, $marDelPlata],
-            [$marDelPlata, $buenosAires],
-            [$rosario, $cordoba],
-            [$cordoba, $rosario],
-            [$rosario, $marDelPlata],
-            [$marDelPlata, $rosario],
         ];
 
         $this->costaAtlanticaRegion = [
