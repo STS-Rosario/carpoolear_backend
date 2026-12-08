@@ -173,20 +173,28 @@ class AdminIncomeReportApiTest extends TestCase
             return (int) round($cents * 0.90);
         };
 
+        $this->assertSame('100% cobrado', $byLine['un_litro_sellado']['note']);
         $this->assertSame(2, $byLine['un_litro_sellado']['item_count']);
         $this->assertSame($selladoCents, $byLine['un_litro_sellado']['amount_cents']);
+        $this->assertSame($projectShareCents($selladoCents), $byLine['un_litro_sellado_carpoolear']['amount_cents']);
+        $this->assertSame('90% Carpoolear (10% STS)', $byLine['un_litro_sellado_carpoolear']['note']);
 
+        $this->assertSame('100% cobrado', $byLine['donation_once']['note']);
         $this->assertSame(1, $byLine['donation_once']['item_count']);
         $this->assertSame($donationOnceCents, $byLine['donation_once']['amount_cents']);
+        $this->assertSame($projectShareCents($donationOnceCents), $byLine['donation_once_carpoolear']['amount_cents']);
 
+        $this->assertSame('100% cobrado', $byLine['club_carpoolear']['note']);
         $this->assertSame(1, $byLine['club_carpoolear']['item_count']);
         $this->assertSame($clubCents, $byLine['club_carpoolear']['amount_cents']);
+        $this->assertSame($projectShareCents($clubCents), $byLine['club_carpoolear_neto']['amount_cents']);
 
+        $this->assertSame('100% cobrado', $byLine['manual_identity_gross']['note']);
         $this->assertSame(2, $byLine['manual_identity_gross']['item_count']);
         $this->assertSame($manualGrossCents, $byLine['manual_identity_gross']['amount_cents']);
-
         $this->assertSame(2, $byLine['manual_identity_carpoolear']['item_count']);
         $this->assertSame($manualCarpoolearCents, $byLine['manual_identity_carpoolear']['amount_cents']);
+        $this->assertSame('25% Carpoolear', $byLine['manual_identity_carpoolear']['note']);
 
         $grossTotal = $selladoCents + $donationOnceCents + $clubCents + $manualGrossCents;
         $carpoolearTotal = $projectShareCents($selladoCents)
@@ -200,7 +208,7 @@ class AdminIncomeReportApiTest extends TestCase
         $this->assertNull($byLine['TOTAL_carpoolear_earnings']['item_count']);
         $this->assertSame($carpoolearTotal, $byLine['TOTAL_carpoolear_earnings']['amount_cents']);
         $this->assertSame(
-            'Sellado/donations/club 90% + manual 25%',
+            'Sellado, donaciones y club al 90% + manual al 25%',
             $byLine['TOTAL_carpoolear_earnings']['note']
         );
     }

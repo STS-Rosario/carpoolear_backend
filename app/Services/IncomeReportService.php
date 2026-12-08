@@ -49,22 +49,37 @@ class IncomeReportService
             + $manual['carpoolear_amount_cents'];
 
         $lines = [
-            $this->line('un_litro_sellado', $sellado['item_count'], $sellado['amount_cents'], '100% collected'),
-            $this->line('donation_once', $donationOnce['item_count'], $donationOnce['amount_cents'], '100% collected'),
-            $this->line('club_carpoolear', $club['item_count'], $club['amount_cents'], '100% collected'),
-            $this->line('manual_identity_gross', $manual['item_count'], $manual['gross_amount_cents'], '100% collected'),
+            ...$this->grossAndProjectShareLines(
+                'un_litro_sellado',
+                'un_litro_sellado_carpoolear',
+                $sellado['item_count'],
+                $sellado['amount_cents']
+            ),
+            ...$this->grossAndProjectShareLines(
+                'donation_once',
+                'donation_once_carpoolear',
+                $donationOnce['item_count'],
+                $donationOnce['amount_cents']
+            ),
+            ...$this->grossAndProjectShareLines(
+                'club_carpoolear',
+                'club_carpoolear_neto',
+                $club['item_count'],
+                $club['amount_cents']
+            ),
+            $this->line('manual_identity_gross', $manual['item_count'], $manual['gross_amount_cents'], '100% cobrado'),
             $this->line(
                 'manual_identity_carpoolear',
                 $manual['item_count'],
                 $manual['carpoolear_amount_cents'],
                 '25% Carpoolear'
             ),
-            $this->line('TOTAL_gross_collected', null, $grossTotal, 'All lines at 100%'),
+            $this->line('TOTAL_gross_collected', null, $grossTotal, 'Todas las líneas al 100% bruto'),
             $this->line(
                 'TOTAL_carpoolear_earnings',
                 null,
                 $carpoolearTotal,
-                'Sellado/donations/club 90% + manual 25%'
+                'Sellado, donaciones y club al 90% + manual al 25%'
             ),
         ];
 
@@ -194,6 +209,26 @@ class IncomeReportService
     private function projectShareCents(int $grossCents): int
     {
         return (int) round($grossCents * self::PROJECT_SHARE_AFTER_STS);
+    }
+
+    /**
+     * @return list<array{line: string, item_count: int|null, amount_cents: int, amount_ars: float, note: string}>
+     */
+    private function grossAndProjectShareLines(
+        string $grossLine,
+        string $projectShareLine,
+        int $itemCount,
+        int $grossCents
+    ): array {
+        return [
+            $this->line($grossLine, $itemCount, $grossCents, '100% cobrado'),
+            $this->line(
+                $projectShareLine,
+                $itemCount,
+                $this->projectShareCents($grossCents),
+                '90% Carpoolear (10% STS)'
+            ),
+        ];
     }
 
     /**
