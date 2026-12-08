@@ -3,7 +3,9 @@
 namespace STS\Services;
 
 use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use STS\Models\ManualIdentityValidation;
 
 class ManualIdentityValidationCompletionsReportService
 {
@@ -14,11 +16,10 @@ class ManualIdentityValidationCompletionsReportService
     {
         $fromDate = Carbon::parse($from)->startOfDay();
         $toDate = Carbon::parse($to)->endOfDay();
-        $approvedStatuses = ['approved', 'approve'];
 
         $perAdmin = DB::table('manual_identity_validations as miv')
             ->join('users as admin', 'admin.id', '=', 'miv.reviewed_by')
-            ->whereIn('miv.review_status', $approvedStatuses)
+            ->whereIn('miv.review_status', ManualIdentityValidation::approvedReviewStatusValues())
             ->whereNotNull('miv.reviewed_by')
             ->where('miv.reviewed_at', '>=', $fromDate)
             ->where('miv.reviewed_at', '<=', $toDate)
@@ -32,12 +33,7 @@ class ManualIdentityValidationCompletionsReportService
             ->orderBy('admin.name')
             ->get();
 
-        $total = DB::table('manual_identity_validations')
-            ->whereIn('review_status', $approvedStatuses)
-            ->whereNotNull('reviewed_by')
-            ->where('reviewed_at', '>=', $fromDate)
-            ->where('reviewed_at', '<=', $toDate)
-            ->count();
+        $total = $this->completedInRange($fromDate, $toDate)->count();
 
         $rows = $perAdmin->map(static function ($row) {
             return [
@@ -60,5 +56,14 @@ class ManualIdentityValidationCompletionsReportService
             ],
             'rows' => $rows,
         ];
+    }
+
+    private function completedInRange(Carbon $fromDate, Carbon $toDate): Builder
+    {
+        return DB::table('manual_identity_validations')
+            ->whereIn('review_status', ManualIdentityValidation::approvedReviewStatusValues())
+            ->whereNotNull('reviewed_by')
+            ->where('reviewed_at', '>=', $fromDate)
+            ->where('reviewed_at', '<=', $toDate);
     }
 }

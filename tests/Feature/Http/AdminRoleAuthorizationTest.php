@@ -44,6 +44,7 @@ class AdminRoleAuthorizationTest extends TestCase
         $this->getJson('api/admin/user-migrations')->assertOk();
         $this->getJson('api/admin/users/account-delete-list')->assertOk();
         $this->getJson('api/admin/manual-identity-validations')->assertOk();
+        $this->getJson('api/admin/manual-identity-validation-completions-report?from=2026-07-01&to=2026-07-31')->assertOk();
         $this->getJson('api/admin/mercado-pago-rejected-validations')->assertOk();
         $this->getJson('api/admin/support/tickets')->assertOk();
     }
