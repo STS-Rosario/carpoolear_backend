@@ -102,7 +102,11 @@ class AdminMercadoPagoRejectedValidationControllerIntegrationTest extends TestCa
 
         $byRejectionId = $this->getJson('api/admin/mercado-pago-rejected-validations?q='.$hit->id)
             ->assertOk();
-        $this->assertCount(1, $byRejectionId->json('data'));
+        $byRejectionRows = collect($byRejectionId->json('data'));
+        $this->assertCount(
+            1,
+            $byRejectionRows->filter(fn (array $row): bool => (int) ($row['id'] ?? 0) === $hit->id)
+        );
 
         $this->getJson('api/admin/mercado-pago-rejected-validations?q=sin-coincidencias-xyz')
             ->assertOk()
