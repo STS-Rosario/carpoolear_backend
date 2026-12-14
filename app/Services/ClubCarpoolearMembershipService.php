@@ -11,6 +11,10 @@ class ClubCarpoolearMembershipService
 {
     public const BADGE_SLUG = 'club-carpoolear';
 
+    public function __construct(
+        private ClubCarpoolearSelladoWaiverService $selladoWaiverService
+    ) {}
+
     public function isActiveMember(User $user): bool
     {
         if ($user->monthly_donate) {
@@ -30,6 +34,7 @@ class ClubCarpoolearMembershipService
         $user->save();
 
         $this->syncClubBadge($user, true);
+        $this->selladoWaiverService->waiveRecentUnpaidSelladoTrips($user);
     }
 
     public function applyCancelledMembership(User $user): void

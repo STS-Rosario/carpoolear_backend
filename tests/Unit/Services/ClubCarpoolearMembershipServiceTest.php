@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use Carbon\Carbon;
 use STS\Models\Badge;
 use STS\Models\DonationSubscription;
+use STS\Models\Trip;
 use STS\Models\User;
 use STS\Services\ClubCarpoolearMembershipService;
 use Tests\TestCase;
@@ -48,6 +49,34 @@ class ClubCarpoolearMembershipServiceTest extends TestCase
         ]);
 
         $this->assertFalse($this->service->isActiveMember($user->fresh()));
+    }
+
+    public function test_apply_authorized_waives_recent_unpaid_sellado_trips(): void
+    {
+        Carbon::setTestNow('2026-06-10 12:00:00');
+
+        Badge::query()->firstOrCreate(
+            ['slug' => ClubCarpoolearMembershipService::BADGE_SLUG],
+            [
+                'title' => 'Club Carpoolear',
+                'rules' => ['type' => 'club_carpoolear'],
+                'visible' => true,
+            ]
+        );
+
+        $user = User::factory()->create();
+        $trip = Trip::factory()->create([
+            'user_id' => $user->id,
+            'needs_sellado' => true,
+            'state' => Trip::STATE_AWAITING_PAYMENT,
+            'created_at' => Carbon::parse('2026-06-10 09:00:00'),
+        ]);
+
+        $this->service->applyAuthorizedMembership($user);
+
+        $this->assertSame(Trip::STATE_READY, $trip->fresh()->state);
+
+        Carbon::setTestNow();
     }
 
     public function test_apply_authorized_sets_joined_at_and_awards_club_badge(): void
