@@ -472,6 +472,38 @@ class TripApiTest extends TestCase
             ->assertExactJson($expected);
     }
 
+    public function test_trip_info_endpoint_forwards_route_vias_to_the_priced_route(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user, 'api');
+
+        $points = [
+            ['lat' => -34.6, 'lng' => -58.4],
+            ['lat' => -31.4, 'lng' => -64.2],
+        ];
+        $vias = [
+            ['after_point_index' => 0, 'lat' => -33.0, 'lng' => -60.6],
+        ];
+        $expected = ['status' => true, 'data' => ['distance' => 180000]];
+        $this->tripsLogic->shouldReceive('getTripInfo')
+            ->once()
+            ->with(
+                $points,
+                2,
+                m::on(fn ($authUser) => $authUser instanceof User && (int) $authUser->id === (int) $user->id),
+                $vias
+            )
+            ->andReturn($expected);
+
+        $this->postJson('api/trips/trip-info', [
+            'points' => $points,
+            'route_index' => 2,
+            'route_vias' => $vias,
+        ])
+            ->assertOk()
+            ->assertExactJson($expected);
+    }
+
     public function test_sellado_viaje_returns_success_envelope(): void
     {
         $user = User::factory()->create();

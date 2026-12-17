@@ -704,6 +704,61 @@ class TripRepositoryTest extends TestCase
         $this->assertCount(1, $result['data']['route_options']);
     }
 
+    public function test_get_trip_info_prices_the_route_that_passes_through_vias(): void
+    {
+        Config::set('carpoolear.trip_route_cache_bypass', true);
+        Config::set('carpoolear.module_trip_creation_payment_enabled', false);
+        Config::set('carpoolear.module_max_price_fuel_price', 1300);
+        Config::set('carpoolear.module_max_price_kilometer_by_liter', 10);
+        Config::set('carpoolear.module_max_price_price_variance_tolls', 0);
+        Config::set('carpoolear.module_max_price_price_variance_max_extra', 15);
+
+        $points = [
+            ['lat' => -34.6, 'lng' => -58.4],
+            ['lat' => -31.4, 'lng' => -64.2],
+        ];
+        $vias = [
+            ['after_point_index' => 0, 'lat' => -33.0, 'lng' => -60.6],
+        ];
+        $expectedCoords = '-58.4,-34.6;-60.6,-33;-64.2,-31.4';
+
+        Http::fake([
+            '*' => Http::response([
+                'code' => 'Ok',
+                'routes' => [[
+                    'distance' => 180000.0,
+                    'duration' => 7200.0,
+                ]],
+            ], 200),
+        ]);
+
+        $geoService = Mockery::mock(GeoService::class);
+        $geoService->shouldReceive('getPaidRegions')->andReturn([]);
+        $geoService->shouldReceive('doStopsRequireSellado')
+            ->once()
+            ->with([
+                [-34.6, -58.4],
+                [-33.0, -60.6],
+                [-31.4, -64.2],
+            ])
+            ->andReturn(false);
+        $geoService->shouldReceive('hasExactlyOneStopInCostaAtlanticaZone')->once()->andReturn(false);
+        $mercadoPagoService = Mockery::mock(MercadoPagoService::class);
+        $mapboxService = Mockery::mock(MapboxDirectionsRouteService::class);
+        $mapboxService->shouldReceive('isEnabled')->andReturn(false);
+
+        $repo = new TripRepository($geoService, $mercadoPagoService, $mapboxService);
+
+        $result = $repo->getTripInfo($points, 0, null, $vias);
+
+        $this->assertTrue($result['status']);
+        $this->assertSame(180000.0, (float) $result['data']['distance']);
+        $this->assertSame(7200.0, (float) $result['data']['duration']);
+        Http::assertSent(function (\Illuminate\Http\Client\Request $request) use ($expectedCoords): bool {
+            return str_contains($request->url(), '/route/v1/driving/'.$expectedCoords.'?overview=false&alternatives=true&steps=true');
+        });
+    }
+
     public function test_get_trip_info_returns_route_options_for_multiple_osrm_routes(): void
     {
         Config::set('carpoolear.trip_route_cache_bypass', true);
