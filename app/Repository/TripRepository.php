@@ -102,10 +102,16 @@ class TripRepository
         $points = $data['points'];
         unset($data['points']);
 
+        $vias = RouteViaMerger::normalize(
+            is_array($data['route_vias'] ?? null) ? $data['route_vias'] : [],
+            is_array($points) ? count($points) : 0
+        );
+        $data['route_vias'] = $vias;
+
         // Get trip info for price calculations and route data
         $selectedRouteIndex = (int) ($data['selected_route_index'] ?? 0);
         $owner = isset($data['user_id']) ? User::query()->find($data['user_id']) : null;
-        $tripInfo = $this->getTripInfo($points, $selectedRouteIndex, $owner);
+        $tripInfo = $this->getTripInfo($points, $selectedRouteIndex, $owner, $vias);
 
         $this->warnIfClientDistanceMismatch($data, $tripInfo, $selectedRouteIndex);
 
@@ -119,7 +125,8 @@ class TripRepository
 
         $this->generateTripPath($trip);
 
-        $allPointsToCheck = array_map(fn ($p) => [$p['lat'], $p['lng']], $points);
+        $routingPoints = RouteViaMerger::merge(is_array($points) ? $points : [], $vias);
+        $allPointsToCheck = array_map(fn ($p) => [$p['lat'], $p['lng']], $routingPoints);
         $routeNeedsPayment = $this->geoService->doStopsRequireSellado($allPointsToCheck);
 
         $this->maybeRequireSelladoPayment($trip, $routeNeedsPayment);
@@ -193,7 +200,17 @@ class TripRepository
         if ($points) {
             $selectedRouteIndex = (int) ($data['selected_route_index'] ?? $trip->selected_route_index ?? 0);
             $owner = User::query()->find($trip->user_id);
-            $tripInfo = $this->getTripInfo($points, $selectedRouteIndex, $owner);
+            $vias = array_key_exists('route_vias', $data)
+                ? RouteViaMerger::normalize(
+                    is_array($data['route_vias']) ? $data['route_vias'] : [],
+                    count($points)
+                )
+                : RouteViaMerger::normalize(
+                    is_array($trip->route_vias) ? $trip->route_vias : [],
+                    count($points)
+                );
+            $data['route_vias'] = $vias;
+            $tripInfo = $this->getTripInfo($points, $selectedRouteIndex, $owner, $vias);
 
             $this->warnIfClientDistanceMismatch($data, $tripInfo, $selectedRouteIndex);
 
@@ -217,7 +234,8 @@ class TripRepository
                 $this->generateTripPath($trip);
 
                 // Check if the updated route needs payment (stops in 2+ distinct paid polygons)
-                $allPointsToCheck = array_map(fn ($p) => [$p['lat'], $p['lng']], $points);
+                $routingPoints = RouteViaMerger::merge($points, $data['route_vias'] ?? []);
+                $allPointsToCheck = array_map(fn ($p) => [$p['lat'], $p['lng']], $routingPoints);
                 $routeNeedsPayment = $this->geoService->doStopsRequireSellado($allPointsToCheck);
 
                 $owner = User::query()->find($trip->user_id);

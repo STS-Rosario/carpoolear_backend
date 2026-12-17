@@ -73,6 +73,7 @@ class TripTransformerTest extends TestCase
             'friendship_type_id',
             'distance',
             'selected_route_index',
+            'route_vias',
             'estimated_time',
             'seat_price_cents',
             'recommended_trip_price_cents',
@@ -137,7 +138,7 @@ class TripTransformerTest extends TestCase
 
         $payload = (new TripTransformer(null))->transform($trip);
 
-        $this->assertSame($vias, $payload['route_vias']);
+        $this->assertEquals($vias, $payload['route_vias']);
     }
 
     public function test_transform_defaults_selected_route_index_to_zero_when_null(): void
