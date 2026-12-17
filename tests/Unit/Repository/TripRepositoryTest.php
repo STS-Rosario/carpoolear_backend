@@ -5547,6 +5547,119 @@ class TripRepositoryTest extends TestCase
         $this->assertSame(220, (int) $trip->fresh()->maximum_trip_price_cents);
     }
 
+    public function test_create_stores_route_vias_and_prices_that_shaped_route(): void
+    {
+        Config::set('carpoolear.module_max_price_enabled', true);
+        Config::set('carpoolear.module_trip_creation_payment_enabled', false);
+        Queue::fake();
+
+        $geoService = Mockery::mock(GeoService::class);
+        $geoService->shouldReceive('getPaidRegions')->andReturn([]);
+        $geoService->shouldReceive('doStopsRequireSellado')->andReturn(false);
+        $geoService->shouldReceive('hasExactlyOneStopInCostaAtlanticaZone')->andReturn(false);
+        $mercadoPagoService = Mockery::mock(MercadoPagoService::class);
+        $mapboxService = Mockery::mock(MapboxDirectionsRouteService::class);
+
+        /** @var TripRepository $repo */
+        $repo = Mockery::mock(
+            TripRepository::class,
+            [$geoService, $mercadoPagoService, $mapboxService]
+        )->makePartial();
+
+        $user = User::factory()->create();
+        $vias = [
+            ['after_point_index' => 0, 'lat' => -33.0, 'lng' => -60.6],
+        ];
+        $repo->shouldReceive('getTripInfo')
+            ->once()
+            ->with(
+                Mockery::type('array'),
+                0,
+                Mockery::on(fn ($owner) => $owner instanceof User && (int) $owner->id === (int) $user->id),
+                $vias
+            )
+            ->andReturn([
+                'status' => true,
+                'data' => [
+                    'maximum_trip_price_cents' => 900,
+                    'recommended_trip_price_cents' => 450,
+                    'distance' => 180000,
+                ],
+            ]);
+        $repo->shouldReceive('addPoints')->andReturnNull();
+        $repo->shouldReceive('generateTripPath')->andReturnNull();
+        $repo->shouldReceive('generateTripFriendVisibility')->andReturnNull();
+
+        $trip = $repo->create($this->createTripPayload($user, [
+            'route_vias' => $vias,
+            'distance' => 180000,
+            'points' => [
+                ['lat' => -34.6, 'lng' => -58.4, 'json_address' => ['id' => 1, 'ciudad' => 'Origen']],
+                ['lat' => -31.4, 'lng' => -64.2, 'json_address' => ['id' => 2, 'ciudad' => 'Destino']],
+            ],
+        ]));
+
+        $this->assertEquals($vias, $trip->fresh()->route_vias);
+        $this->assertSame(900, (int) $trip->fresh()->maximum_trip_price_cents);
+    }
+
+    public function test_update_replaces_route_vias_and_reprices_the_shaped_route(): void
+    {
+        Config::set('carpoolear.module_max_price_enabled', true);
+        Config::set('carpoolear.module_trip_creation_payment_enabled', false);
+        Queue::fake();
+
+        $geoService = Mockery::mock(GeoService::class);
+        $geoService->shouldReceive('getPaidRegions')->andReturn([]);
+        $geoService->shouldReceive('doStopsRequireSellado')->andReturn(false);
+        $geoService->shouldReceive('hasExactlyOneStopInCostaAtlanticaZone')->andReturn(false);
+        $mercadoPagoService = Mockery::mock(MercadoPagoService::class);
+        $mapboxService = Mockery::mock(MapboxDirectionsRouteService::class);
+
+        /** @var TripRepository $repo */
+        $repo = Mockery::mock(
+            TripRepository::class,
+            [$geoService, $mercadoPagoService, $mapboxService]
+        )->makePartial();
+
+        $user = User::factory()->create();
+        $trip = Trip::factory()->create(['user_id' => $user->id, 'distance' => 1000]);
+        $vias = [
+            ['after_point_index' => 0, 'lat' => -32.5, 'lng' => -61.2],
+        ];
+        $repo->shouldReceive('getTripInfo')
+            ->once()
+            ->with(
+                Mockery::type('array'),
+                0,
+                Mockery::on(fn ($owner) => $owner instanceof User && (int) $owner->id === (int) $user->id),
+                $vias
+            )
+            ->andReturn([
+                'status' => true,
+                'data' => [
+                    'maximum_trip_price_cents' => 700,
+                    'recommended_trip_price_cents' => 300,
+                ],
+            ]);
+        $repo->shouldReceive('deletePoints')->andReturnNull();
+        $repo->shouldReceive('addPoints')->andReturnNull();
+        $repo->shouldReceive('generateTripPath')->andReturnNull();
+
+        $repo->update($trip, [
+            'points' => [
+                ['lat' => -34.6, 'lng' => -58.4, 'address' => 'Origen', 'json_address' => ['ciudad' => 'Origen']],
+                ['lat' => -31.4, 'lng' => -64.2, 'address' => 'Destino', 'json_address' => ['ciudad' => 'Destino']],
+            ],
+            'route_vias' => $vias,
+            'distance' => 160000,
+            'selected_route_index' => 0,
+        ]);
+
+        $this->assertEquals($vias, $trip->fresh()->route_vias);
+        $this->assertSame(700, (int) $trip->fresh()->maximum_trip_price_cents);
+    }
+
     public function test_create_stores_maximum_trip_price_cents_from_trip_info(): void
     {
         Config::set('carpoolear.module_max_price_enabled', true);

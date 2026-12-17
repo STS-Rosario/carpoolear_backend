@@ -127,6 +127,19 @@ class TripTransformerTest extends TestCase
         $this->assertSame(2, $payload['selected_route_index']);
     }
 
+    public function test_transform_includes_saved_route_vias(): void
+    {
+        $vias = [
+            ['after_point_index' => 0, 'lat' => -33.0, 'lng' => -60.6],
+        ];
+        $trip = $this->makeTrip();
+        $trip->route_vias = $vias;
+
+        $payload = (new TripTransformer(null))->transform($trip);
+
+        $this->assertSame($vias, $payload['route_vias']);
+    }
+
     public function test_transform_defaults_selected_route_index_to_zero_when_null(): void
     {
         $trip = $this->makeTrip();
