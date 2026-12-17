@@ -2,10 +2,14 @@
 -- No application runtime access; analyst / reporting use only.
 --
 -- Run as a MySQL admin (password via prompt, not in this file):
---   mysql -u ADMIN_USER -p < database/sql/carpoolear_metrics_views.up.sql
+--   mysql -u ADMIN_USER -p carpoolear < database/sql/carpoolear_metrics_views.up.sql
+-- Or from the mysql client: SOURCE database/sql/carpoolear_metrics_views.up.sql
 --
--- Optional: override source database name (defaults to carpoolear):
---   mysql -u ADMIN_USER -p --init-command="SET @CARPOOLEAR_SOURCE_DB='my_carpoolear';" < database/sql/carpoolear_metrics_views.up.sql
+-- Optional: override which database views read from (defaults to carpoolear):
+--   mysql -u ADMIN_USER -p --init-command="SET @CARPOOLEAR_SOURCE_DB='my_carpoolear';" carpoolear < database/sql/carpoolear_metrics_views.up.sql
+
+-- Temporary procedure DDL is unqualified; default schema must be set (not the metrics DB).
+USE `carpoolear`;
 
 SET @CARPOOLEAR_SOURCE_DB = IFNULL(@CARPOOLEAR_SOURCE_DB, 'carpoolear');
 SET @CARPOOLEAR_METRICS_DB = 'carpoolear_metrics';
@@ -63,7 +67,8 @@ create_view: BEGIN
     'SELECT ', v_cols, ' FROM `', p_source, '`.`', p_table, '`'
   );
 
-  PREPARE stmt FROM v_sql;
+  SET @dynamic_sql = v_sql;
+  PREPARE stmt FROM @dynamic_sql;
   EXECUTE stmt;
   DEALLOCATE PREPARE stmt;
 END$$

@@ -21,7 +21,7 @@ php artisan migrate --path=database/migrations/2026_12_17_180000_create_carpoole
 **Standalone SQL** (same end state; source DB defaults to `carpoolear`, override with `@CARPOOLEAR_SOURCE_DB`):
 
 ```bash
-mysql -u ADMIN_USER -p < database/sql/carpoolear_metrics_views.up.sql
+mysql -u ADMIN_USER -p carpoolear < database/sql/carpoolear_metrics_views.up.sql
 ```
 
 Teardown:
