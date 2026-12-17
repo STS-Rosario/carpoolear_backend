@@ -52,6 +52,7 @@ class TripTransformer extends TransformerAbstract
             'friendship_type_id' => $trip->friendship_type_id,
             'distance' => $trip->distance,
             'selected_route_index' => (int) ($trip->selected_route_index ?? 0),
+            'route_vias' => array_values(is_array($trip->route_vias) ? $trip->route_vias : []),
             'estimated_time' => $trip->estimated_time,
             'seat_price_cents' => $trip->seat_price_cents,
             'recommended_trip_price_cents' => $trip->recommended_trip_price_cents,

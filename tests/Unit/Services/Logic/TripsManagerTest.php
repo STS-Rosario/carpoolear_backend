@@ -179,6 +179,31 @@ class TripsManagerTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_validator_create_accepts_up_to_eight_route_vias(): void
+    {
+        Carbon::setTestNow('2028-01-01 12:00:00');
+        $user = User::factory()->create();
+        $vias = [];
+        for ($i = 0; $i < 8; $i++) {
+            $vias[] = ['after_point_index' => 0, 'lat' => -33 - $i, 'lng' => -60 - $i];
+        }
+
+        $accepted = $this->manager()->validator(
+            $this->minimalCreatePayload(['route_vias' => $vias]),
+            $user->id
+        );
+        $this->assertFalse($accepted->fails());
+
+        $vias[] = ['after_point_index' => 0, 'lat' => -20, 'lng' => -50];
+        $rejected = $this->manager()->validator(
+            $this->minimalCreatePayload(['route_vias' => $vias]),
+            $user->id
+        );
+        $this->assertTrue($rejected->fails());
+        $this->assertTrue($rejected->errors()->has('route_vias'));
+        Carbon::setTestNow();
+    }
+
     public function test_validator_create_allows_voluntary_and_non_negative_seat_price_cents(): void
     {
         Carbon::setTestNow('2028-01-01 12:00:00');

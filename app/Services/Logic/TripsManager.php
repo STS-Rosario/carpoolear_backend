@@ -46,6 +46,10 @@ class TripsManager extends BaseManager
                 'estimated_time' => 'required|string',
                 'distance' => 'required|numeric',
                 'selected_route_index' => 'nullable|integer|min:0|max:5',
+                'route_vias' => 'nullable|array|max:8',
+                'route_vias.*.after_point_index' => 'required|integer|min:0',
+                'route_vias.*.lat' => 'required|numeric',
+                'route_vias.*.lng' => 'required|numeric',
                 'co2' => 'required|numeric',
                 'description' => 'string',
                 'return_trip_id' => 'exists:trips,id',
@@ -74,6 +78,10 @@ class TripsManager extends BaseManager
                 'estimated_time' => 'string',
                 'distance' => 'numeric',
                 'selected_route_index' => 'nullable|integer|min:0|max:5',
+                'route_vias' => 'nullable|array|max:8',
+                'route_vias.*.after_point_index' => 'required|integer|min:0',
+                'route_vias.*.lat' => 'required|numeric',
+                'route_vias.*.lng' => 'required|numeric',
                 'co2' => 'numeric',
                 'return_trip_id' => 'exists:trips,id',
                 'parent_trip_id' => 'exists:trips,id',
@@ -664,9 +672,9 @@ class TripsManager extends BaseManager
         }
     }
 
-    public function getTripInfo($points, int $routeIndex = 0, $user = null)
+    public function getTripInfo($points, int $routeIndex = 0, $user = null, array $vias = [])
     {
-        return $this->tripRepo->getTripInfo($points, $routeIndex, $user);
+        return $this->tripRepo->getTripInfo($points, $routeIndex, $user, $vias);
     }
 
     public function selladoViaje($user)

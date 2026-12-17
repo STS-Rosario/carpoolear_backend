@@ -50,6 +50,7 @@ class TripTest extends TestCase
             'friendship_type_id',
             'distance',
             'selected_route_index',
+            'route_vias',
             'seat_price_cents',
             'recommended_trip_price_cents',
             'total_price',
