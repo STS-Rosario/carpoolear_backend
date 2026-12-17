@@ -664,9 +664,9 @@ class TripsManager extends BaseManager
         }
     }
 
-    public function getTripInfo($points, int $routeIndex = 0, $user = null)
+    public function getTripInfo($points, int $routeIndex = 0, $user = null, array $vias = [])
     {
-        return $this->tripRepo->getTripInfo($points, $routeIndex, $user);
+        return $this->tripRepo->getTripInfo($points, $routeIndex, $user, $vias);
     }
 
     public function selladoViaje($user)

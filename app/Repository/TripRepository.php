@@ -24,6 +24,7 @@ use STS\Services\ClubCarpoolearMembershipService;
 use STS\Services\GeoService;
 use STS\Services\MapboxDirectionsRouteService;
 use STS\Services\MercadoPagoService;
+use STS\Services\RouteViaMerger;
 use STS\Services\Sellado\SelladoChargePolicy;
 
 class TripRepository
@@ -807,9 +808,12 @@ class TripRepository
         return $distance * config('carpoolear.fuel_price') / 1000;
     }
 
-    public function getTripInfo($points, int $routeIndex = 0, ?User $user = null)
+    public function getTripInfo($points, int $routeIndex = 0, ?User $user = null, array $vias = [])
     {
-        $hashedPoints = hash('sha256', json_encode($points));
+        $routingPoints = is_array($points)
+            ? RouteViaMerger::merge($points, $vias)
+            : $points;
+        $hashedPoints = hash('sha256', json_encode($routingPoints));
         $cacheBypass = (bool) config('carpoolear.trip_route_cache_bypass', false);
 
         // Check cache first (unless bypass is enabled for debugging)
@@ -830,7 +834,7 @@ class TripRepository
         }
 
         $coords = '';
-        foreach ($points as $point) {
+        foreach ($routingPoints as $point) {
             if ($coords) {
                 $coords .= ';';
             }
@@ -845,7 +849,7 @@ class TripRepository
 
             return $this->applySelladoPricingForUser(
                 $this->storeTripInfoSuccessFromOsrmRoutes(
-                    $points,
+                    $routingPoints,
                     $hashedPoints,
                     $payload['routes'],
                     $routeIndex
@@ -855,11 +859,11 @@ class TripRepository
         }
 
         if ($this->mapboxDirectionsRouteService->isEnabled()) {
-            $mapboxMetrics = $this->mapboxDirectionsRouteService->drivingDistanceAndDuration($points);
+            $mapboxMetrics = $this->mapboxDirectionsRouteService->drivingDistanceAndDuration($routingPoints);
             if ($mapboxMetrics !== null) {
                 return $this->applySelladoPricingForUser(
                     $this->storeTripInfoSuccessFromOsrmRoutes(
-                        $points,
+                        $routingPoints,
                         $hashedPoints,
                         [[
                             'distance' => (float) $mapboxMetrics['distance'],
@@ -890,7 +894,7 @@ class TripRepository
             RouteCache::updateOrCreate(
                 ['hashed_points' => $hashedPoints],
                 [
-                    'points' => $points,
+                    'points' => $routingPoints,
                     'route_data' => $failResponse,
                     'expires_at' => now()->addHour(),
                 ]

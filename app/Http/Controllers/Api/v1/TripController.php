@@ -247,8 +247,9 @@ class TripController extends Controller
         $points = isset($data['points']) ? $data['points'] : null;
 
         $routeIndex = isset($data['route_index']) ? (int) $data['route_index'] : 0;
+        $vias = isset($data['route_vias']) && is_array($data['route_vias']) ? $data['route_vias'] : [];
 
-        return $this->tripsLogic->getTripInfo($points, $routeIndex, auth()->user());
+        return $this->tripsLogic->getTripInfo($points, $routeIndex, auth()->user(), $vias);
     }
 
     public function selladoViaje(Request $request)
