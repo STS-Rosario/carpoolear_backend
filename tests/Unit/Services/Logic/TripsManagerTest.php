@@ -483,17 +483,74 @@ class TripsManagerTest extends TestCase
         $this->assertSame(3, (int) $updated->fresh()->total_seats);
     }
 
-    public function test_change_trip_seats_rejects_when_exceeds_four(): void
+    public function test_change_trip_seats_rejects_when_exceeds_trip_max_total_seats(): void
     {
         $driver = User::factory()->create();
         $trip = Trip::factory()->create([
             'user_id' => $driver->id,
             'total_seats' => 4,
+            'max_total_seats' => 4,
         ]);
 
         $manager = $this->manager();
         $this->assertNull($manager->changeTripSeats($driver, $trip->id, 1));
-        $this->assertSame('trip_seats_less_than_four', $manager->getErrors()['error']);
+        $this->assertSame('trip_seats_exceeds_max', $manager->getErrors()['error']);
+    }
+
+    public function test_change_trip_seats_rejects_when_above_original_capacity_after_lowering(): void
+    {
+        $driver = User::factory()->create();
+        $trip = Trip::factory()->create([
+            'user_id' => $driver->id,
+            'total_seats' => 4,
+            'max_total_seats' => 4,
+        ]);
+
+        $manager = $this->manager();
+        $lowered = $manager->changeTripSeats($driver, $trip->id, -2);
+        $this->assertNotNull($lowered);
+        $this->assertSame(2, (int) $lowered->fresh()->total_seats);
+
+        $restored = $manager->changeTripSeats($driver, $trip->id, 2);
+        $this->assertNotNull($restored);
+        $this->assertSame(4, (int) $restored->fresh()->total_seats);
+
+        $this->assertNull($manager->changeTripSeats($driver, $trip->id, 1));
+        $this->assertSame('trip_seats_exceeds_max', $manager->getErrors()['error']);
+        $this->assertSame(4, (int) $trip->fresh()->total_seats);
+    }
+
+    public function test_change_trip_seats_allows_increase_up_to_max_total_seats(): void
+    {
+        $driver = User::factory()->create();
+        $trip = Trip::factory()->create([
+            'user_id' => $driver->id,
+            'total_seats' => 2,
+            'max_total_seats' => 4,
+        ]);
+
+        $manager = $this->manager();
+        $increased = $manager->changeTripSeats($driver, $trip->id, 1);
+        $this->assertNotNull($increased);
+        $this->assertSame(3, (int) $increased->fresh()->total_seats);
+    }
+
+    public function test_create_sets_max_total_seats_to_total_seats(): void
+    {
+        Carbon::setTestNow('2028-02-01 10:00:00');
+        config(['carpoolear.disable_trip_creation_limits' => true]);
+        $driver = $this->completeUser();
+        $car = $this->carWithPlateFor($driver);
+
+        $trip = $this->manager()->create($driver, $this->minimalCreatePayload([
+            'total_seats' => 3,
+            'car_id' => $car->id,
+        ]));
+
+        $this->assertNotNull($trip);
+        $this->assertSame(3, (int) $trip->fresh()->total_seats);
+        $this->assertSame(3, (int) $trip->fresh()->max_total_seats);
+        Carbon::setTestNow();
     }
 
     public function test_change_trip_seats_rejects_negative_total(): void
