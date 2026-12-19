@@ -475,12 +475,13 @@ class TripsManagerTest extends TestCase
         $driver = User::factory()->create();
         $trip = Trip::factory()->create([
             'user_id' => $driver->id,
-            'total_seats' => 2,
+            'total_seats' => 3,
+            'max_total_seats' => 4,
         ]);
 
         $updated = $this->manager()->changeTripSeats($driver, $trip->id, 1);
         $this->assertNotNull($updated);
-        $this->assertSame(3, (int) $updated->fresh()->total_seats);
+        $this->assertSame(4, (int) $updated->fresh()->total_seats);
     }
 
     public function test_change_trip_seats_rejects_when_exceeds_trip_max_total_seats(): void

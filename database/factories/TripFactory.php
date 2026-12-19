@@ -35,7 +35,6 @@ class TripFactory extends Factory
             'to_town' => fake()->streetAddress(),
             'trip_date' => Carbon::now()->addHour(),
             'total_seats' => 5,
-            'max_total_seats' => 5,
             'friendship_type_id' => 2,
             'estimated_time' => '05:00',
             'distance' => 365,

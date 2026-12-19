@@ -222,7 +222,6 @@ class TripControllerIntegrationTest extends TestCase
         $this->assertNotContains($hiddenBanned->id, $guestBypassIds);
     }
 
-
     public function test_search_respects_custom_page_size(): void
     {
         $this->getJson('/api/trips?page_size=7')
@@ -787,13 +786,14 @@ class TripControllerIntegrationTest extends TestCase
         $owner = User::factory()->create();
         $trip = Trip::factory()->create([
             'user_id' => $owner->id,
-            'total_seats' => 2,
+            'total_seats' => 3,
+            'max_total_seats' => 4,
         ]);
 
         $this->actingAs($owner, 'api')
             ->postJson("/api/trips/{$trip->id}/changeSeats", ['increment' => 1])
             ->assertOk()
-            ->assertJsonPath('data.total_seats', 3);
+            ->assertJsonPath('data.total_seats', 4);
     }
 
     public function test_change_trip_seats_returns_unprocessable_when_increment_invalid(): void
