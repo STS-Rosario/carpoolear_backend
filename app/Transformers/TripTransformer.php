@@ -49,6 +49,7 @@ class TripTransformer extends TransformerAbstract
             'weekly_schedule_time' => $trip->weekly_schedule_time,
             'description' => $trip->description,
             'total_seats' => $trip->total_seats,
+            'max_total_seats' => (int) ($trip->max_total_seats ?? $trip->total_seats),
             'friendship_type_id' => $trip->friendship_type_id,
             'distance' => $trip->distance,
             'selected_route_index' => (int) ($trip->selected_route_index ?? 0),

@@ -218,6 +218,10 @@ class TripsManager extends BaseManager
                 }
             }
 
+            if (isset($data['total_seats'])) {
+                $data['max_total_seats'] = (int) $data['total_seats'];
+            }
+
             $trip = $this->tripRepo->create($data);
             if (isset($data['parent_trip_id'])) {
                 $parentTripId = $data['parent_trip_id'];
@@ -411,6 +415,11 @@ class TripsManager extends BaseManager
                         return;
                     }
 
+                    if (isset($data['total_seats'])) {
+                        $currentMax = (int) ($trip->max_total_seats ?? $trip->total_seats);
+                        $data['max_total_seats'] = max($currentMax, (int) $data['total_seats']);
+                    }
+
                     if (isset($data['points']) && is_array($data['points'])) {
                         $tripInfoCheck = $this->tripRepo->getTripInfo($data['points']);
                         if (($tripInfoCheck['error_code'] ?? null) === 'routing_service_unavailable') {
@@ -508,8 +517,9 @@ class TripsManager extends BaseManager
 
                     return;
                 }
-                if ($data['total_seats'] > 4) {
-                    $this->setErrors(['error' => 'trip_seats_less_than_four']);
+                $maxTotalSeats = (int) ($trip->max_total_seats ?? $trip->total_seats);
+                if ($data['total_seats'] > $maxTotalSeats) {
+                    $this->setErrors(['error' => 'trip_seats_exceeds_max']);
 
                     return;
                 }
