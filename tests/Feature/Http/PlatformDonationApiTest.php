@@ -574,7 +574,27 @@ class PlatformDonationApiTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_cancel_monthly_subscription_clears_legacy_monthly_donate_without_subscription_row(): void
+    public function test_subscription_status_reports_in_app_cancel_when_authorized(): void
+    {
+        $user = User::factory()->create();
+        $tier = DonationTier::where('slug', 'cafe')->firstOrFail();
+        DonationSubscription::create([
+            'user_id' => $user->id,
+            'donation_tier_id' => $tier->id,
+            'status' => 'authorized',
+            'transaction_amount_cents' => $tier->amount_cents,
+        ]);
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/users/me/donations/subscription')
+            ->assertOk()
+            ->assertExactJson([
+                'can_cancel_in_app' => true,
+                'has_authorized_subscription' => true,
+            ]);
+    }
+
+    public function test_subscription_status_reports_support_ticket_path_for_legacy_monthly_donate_only(): void
     {
         $user = User::factory()->create([
             'monthly_donate' => true,
@@ -582,19 +602,12 @@ class PlatformDonationApiTest extends TestCase
         ]);
 
         $this->actingAs($user, 'api')
-            ->deleteJson('/api/users/me/donations/subscription')
+            ->getJson('/api/users/me/donations/subscription')
             ->assertOk()
             ->assertExactJson([
-                'status' => 'cancelled',
-                'subscription_id' => null,
+                'can_cancel_in_app' => false,
+                'has_authorized_subscription' => false,
             ]);
-
-        $user->refresh();
-        $this->assertFalse($user->monthly_donate);
-        $this->assertNotNull($user->club_carpoolear_left_at);
-        $this->assertDatabaseMissing('donation_subscriptions', [
-            'user_id' => $user->id,
-        ]);
     }
 
     public function test_admin_donation_summary_returns_totals(): void

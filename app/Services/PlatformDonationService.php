@@ -141,20 +141,26 @@ class PlatformDonationService
      * @param  array<string, mixed>  $data
      * @return array{init_point: string, subscription_id: int}
      */
-    public function cancelActiveMonthlySubscription(User $user): ?DonationSubscription
+    public function activeMonthlySubscriptionForUser(User $user): ?DonationSubscription
     {
-        $subscription = DonationSubscription::query()
+        return DonationSubscription::query()
             ->where('user_id', $user->id)
             ->where('status', 'authorized')
             ->latest('id')
             ->first();
+    }
+
+    public function canCancelMonthlySubscriptionInApp(User $user): bool
+    {
+        return $this->activeMonthlySubscriptionForUser($user) !== null;
+    }
+
+    public function cancelActiveMonthlySubscription(User $user): DonationSubscription
+    {
+        $subscription = $this->activeMonthlySubscriptionForUser($user);
 
         if (! $subscription) {
-            if (! $user->monthly_donate) {
-                abort(404, 'No active monthly subscription');
-            }
-
-            return $this->cancelLegacyMonthlyMembership($user);
+            abort(404, 'No active monthly subscription');
         }
 
         if (! empty($subscription->mp_preapproval_id)) {
@@ -167,13 +173,6 @@ class PlatformDonationService
         $this->clearMonthlyMembership($user);
 
         return $subscription;
-    }
-
-    private function cancelLegacyMonthlyMembership(User $user): null
-    {
-        $this->clearMonthlyMembership($user);
-
-        return null;
     }
 
     private function clearMonthlyMembership(User $user): void

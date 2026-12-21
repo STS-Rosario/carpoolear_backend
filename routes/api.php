@@ -127,6 +127,7 @@ Route::middleware(['api'])->group(function () {
         Route::post('/', [UserController::class, 'create']);
         Route::get('/me', [UserController::class, 'show']);
         Route::get('/me/donations', [PlatformDonationController::class, 'myDonations'])->middleware('logged');
+        Route::get('/me/donations/subscription', [PlatformDonationController::class, 'subscriptionStatus'])->middleware('logged');
         Route::delete('/me/donations/subscription', [PlatformDonationController::class, 'cancelSubscription'])->middleware('logged');
         Route::get('/{id}/badges', [UserController::class, 'badges']);
         Route::get('/bank-data', [UserController::class, 'bankData']);
