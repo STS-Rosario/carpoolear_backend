@@ -141,6 +141,34 @@ class PlatformDonationService
      * @param  array<string, mixed>  $data
      * @return array{init_point: string, subscription_id: int}
      */
+    public function cancelActiveMonthlySubscription(User $user): DonationSubscription
+    {
+        $subscription = DonationSubscription::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'authorized')
+            ->latest('id')
+            ->first();
+
+        if (! $subscription) {
+            abort(404);
+        }
+
+        if (! empty($subscription->mp_preapproval_id)) {
+            $this->mercadoPagoService->cancelPreapproval((string) $subscription->mp_preapproval_id);
+        }
+
+        $subscription->status = 'cancelled';
+        $subscription->save();
+
+        $user->monthly_donate = false;
+        $user->save();
+
+        $this->clubCarpoolearMembershipService->applyCancelledMembership($user);
+        $this->writeLegacyDonationIntent($user->id, 0, false);
+
+        return $subscription;
+    }
+
     public function checkoutMonthly(User $user, array $data): array
     {
         $tier = $this->resolveTier($data);
