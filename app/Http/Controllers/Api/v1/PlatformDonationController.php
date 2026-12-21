@@ -72,8 +72,8 @@ class PlatformDonationController extends Controller
         $subscription = $this->platformDonationService->cancelActiveMonthlySubscription($request->user());
 
         return response()->json([
-            'status' => $subscription->status,
-            'subscription_id' => $subscription->id,
+            'status' => 'cancelled',
+            'subscription_id' => $subscription?->id,
         ]);
     }
 

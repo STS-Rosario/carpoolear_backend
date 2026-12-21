@@ -574,6 +574,29 @@ class PlatformDonationApiTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_cancel_monthly_subscription_clears_legacy_monthly_donate_without_subscription_row(): void
+    {
+        $user = User::factory()->create([
+            'monthly_donate' => true,
+            'club_carpoolear_joined_at' => now(),
+        ]);
+
+        $this->actingAs($user, 'api')
+            ->deleteJson('/api/users/me/donations/subscription')
+            ->assertOk()
+            ->assertExactJson([
+                'status' => 'cancelled',
+                'subscription_id' => null,
+            ]);
+
+        $user->refresh();
+        $this->assertFalse($user->monthly_donate);
+        $this->assertNotNull($user->club_carpoolear_left_at);
+        $this->assertDatabaseMissing('donation_subscriptions', [
+            'user_id' => $user->id,
+        ]);
+    }
+
     public function test_admin_donation_summary_returns_totals(): void
     {
         $this->withoutMiddleware(UserAdmin::class);
