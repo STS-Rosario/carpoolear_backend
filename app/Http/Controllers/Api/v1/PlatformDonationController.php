@@ -15,7 +15,7 @@ class PlatformDonationController extends Controller
     public function __construct(private PlatformDonationService $platformDonationService)
     {
         $this->middleware('logged.optional')->only(['checkoutOnce', 'checkoutMonthly', 'checkoutQrOrder', 'paymentStatus']);
-        $this->middleware('logged')->only(['myDonations']);
+        $this->middleware('logged')->only(['myDonations', 'subscriptionStatus', 'cancelSubscription']);
     }
 
     public function checkoutOnce(Request $request): JsonResponse
@@ -63,6 +63,29 @@ class PlatformDonationController extends Controller
         return response()->json([
             'payment_id' => $payment->id,
             'status' => $payment->status,
+        ]);
+    }
+
+    public function subscriptionStatus(Request $request): JsonResponse
+    {
+        $this->ensureEnabled();
+        $user = $request->user();
+        $subscription = $this->platformDonationService->activeMonthlySubscriptionForUser($user);
+
+        return response()->json([
+            'can_cancel_in_app' => $subscription !== null,
+            'has_authorized_subscription' => $subscription !== null,
+        ]);
+    }
+
+    public function cancelSubscription(Request $request): JsonResponse
+    {
+        $this->ensureEnabled();
+        $subscription = $this->platformDonationService->cancelActiveMonthlySubscription($request->user());
+
+        return response()->json([
+            'status' => 'cancelled',
+            'subscription_id' => $subscription->id,
         ]);
     }
 

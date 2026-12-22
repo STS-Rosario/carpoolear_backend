@@ -623,6 +623,19 @@ class MercadoPagoService
         ], $requestOptions);
     }
 
+    public function cancelPreapproval(string $mpPreapprovalId): void
+    {
+        $this->ensureConfigured();
+
+        $client = new PreApprovalClient;
+        $requestOptions = new RequestOptions;
+        $requestOptions->setAccessToken($this->accessToken);
+
+        $client->update($mpPreapprovalId, [
+            'status' => 'cancelled',
+        ], $requestOptions);
+    }
+
     /**
      * @param  array<string, string|int>  $query
      * @return list<array<string, mixed>>
