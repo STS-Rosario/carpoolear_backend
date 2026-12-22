@@ -4427,6 +4427,42 @@ class TripRepositoryTest extends TestCase
         $this->assertSame(240, (int) $updated3->seat_price_cents);
     }
 
+    public function test_update_caps_seat_price_when_rear_comfort_changes_without_resending_points(): void
+    {
+        Config::set('carpoolear.module_max_price_enabled', true);
+        Config::set('carpoolear.module_trip_creation_payment_enabled', false);
+
+        $geoService = Mockery::mock(GeoService::class);
+        $geoService->shouldReceive('getPaidRegions')->andReturn([]);
+        $geoService->shouldReceive('doStopsRequireSellado')->andReturn(false);
+
+        $mercadoPagoService = Mockery::mock(MercadoPagoService::class);
+        $mapboxService = Mockery::mock(MapboxDirectionsRouteService::class);
+
+        /** @var TripRepository $repo */
+        $repo = Mockery::mock(
+            TripRepository::class,
+            [$geoService, $mercadoPagoService, $mapboxService]
+        )->makePartial();
+
+        $trip = Trip::factory()->create([
+            'total_seats' => 4,
+            'rear_max_two_passengers' => true,
+            'seat_price_cents' => 1_500_000,
+            'maximum_trip_price_cents' => 6_200_000,
+            'state' => Trip::STATE_READY,
+        ]);
+
+        $updated = $repo->update($trip, [
+            'total_seats' => 5,
+            'rear_max_two_passengers' => false,
+            'seat_price_cents' => 1_500_000,
+        ]);
+
+        $updated->refresh();
+        $this->assertSame(1_240_000, (int) $updated->seat_price_cents);
+    }
+
     public function test_update_does_not_lower_seat_price_when_it_equals_computed_maximum(): void
     {
         // Mutation intent: update cap branch must keep strict `>` (`Line 226: GreaterToGreaterOrEqual` cluster).
