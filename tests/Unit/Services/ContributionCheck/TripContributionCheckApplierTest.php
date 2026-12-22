@@ -151,7 +151,10 @@ class TripContributionCheckApplierTest extends TestCase
     {
         // $100000 / 4 occupants = $25000 per seat.
         $trip = $this->apply(
-            $this->trip(['rear_max_two_passengers' => true]),
+            $this->trip([
+                'rear_max_two_passengers' => true,
+                'total_seats' => 4,
+            ]),
             new ContributionCheckResult(24000.0, true, false)
         );
 
