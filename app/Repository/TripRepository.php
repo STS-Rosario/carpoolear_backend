@@ -327,13 +327,13 @@ class TripRepository
             return;
         }
 
-        $maximumTripPriceCents = (int) ($trip->maximum_trip_price_cents ?? 0);
-        if ($maximumTripPriceCents <= 0) {
+        $recommendedTripPriceCents = (int) ($trip->recommended_trip_price_cents ?? 0);
+        if ($recommendedTripPriceCents <= 0) {
             return;
         }
 
         $maximumSeatPriceCents = TripPriceHelper::seatPriceCentsFromTripPriceCents(
-            $maximumTripPriceCents,
+            $recommendedTripPriceCents,
             $trip->rear_max_two_passengers,
             (int) $trip->total_seats
         );
@@ -350,7 +350,7 @@ class TripRepository
             return $data;
         }
 
-        if (! $tripInfo['status'] || ! isset($tripInfo['data']['maximum_trip_price_cents'])) {
+        if (! $tripInfo['status'] || ! isset($tripInfo['data']['recommended_trip_price_cents'])) {
             return $data;
         }
 
@@ -358,7 +358,7 @@ class TripRepository
             ? (int) $data['total_seats']
             : null;
         $maximumSeatPriceCents = TripPriceHelper::seatPriceCentsFromTripPriceCents(
-            (int) $tripInfo['data']['maximum_trip_price_cents'],
+            (int) $tripInfo['data']['recommended_trip_price_cents'],
             $rearMaxTwoPassengers,
             $totalSeats
         );

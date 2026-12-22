@@ -395,18 +395,18 @@ class TripsManager extends BaseManager
             return true;
         }
 
-        $maximumTripPriceCents = 0;
+        $recommendedTripPriceCents = 0;
         if (
             is_array($tripInfoCheck)
             && ($tripInfoCheck['status'] ?? false)
-            && isset($tripInfoCheck['data']['maximum_trip_price_cents'])
+            && isset($tripInfoCheck['data']['recommended_trip_price_cents'])
         ) {
-            $maximumTripPriceCents = (int) $tripInfoCheck['data']['maximum_trip_price_cents'];
+            $recommendedTripPriceCents = (int) $tripInfoCheck['data']['recommended_trip_price_cents'];
         } elseif ($trip) {
-            $maximumTripPriceCents = (int) ($trip->maximum_trip_price_cents ?? 0);
+            $recommendedTripPriceCents = (int) ($trip->recommended_trip_price_cents ?? 0);
         }
 
-        if ($maximumTripPriceCents <= 0) {
+        if ($recommendedTripPriceCents <= 0) {
             return true;
         }
 
@@ -418,7 +418,7 @@ class TripsManager extends BaseManager
         if (
             TripSeatPriceMaximumValidation::isWithinMaximum(
                 $seatPriceCents,
-                $maximumTripPriceCents,
+                $recommendedTripPriceCents,
                 $rearMaxTwoPassengers,
                 $totalSeats
             )

@@ -1682,6 +1682,41 @@ class TripsManagerTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_update_rejects_seat_price_above_recommended_cap_for_trip_240_five_lugares_layout(): void
+    {
+        config([
+            'carpoolear.module_max_price_enabled' => true,
+            'carpoolear.module_trip_creation_payment_enabled' => false,
+        ]);
+
+        $driver = User::factory()->create();
+        $trip = Trip::factory()->create([
+            'user_id' => $driver->id,
+            'total_seats' => 3,
+            'rear_max_two_passengers' => true,
+            'seat_price_cents' => 1_500_000,
+            'recommended_trip_price_cents' => 6_226_160,
+            'maximum_trip_price_cents' => 7_658_177,
+            'is_passenger' => false,
+            'friendship_type_id' => Trip::PRIVACY_PUBLIC,
+        ]);
+        $trip->load('user');
+
+        $manager = $this->manager();
+        $result = $manager->update($driver, $trip->id, [
+            'total_seats' => 4,
+            'rear_max_two_passengers' => 0,
+            'seat_price_cents' => 1_500_000,
+        ]);
+
+        $this->assertNull($result);
+        $this->assertTrue($manager->getErrors()->has('seat_price_cents'));
+        $this->assertSame(
+            'seat_price_exceeds_maximum',
+            $manager->getErrors()->first('seat_price_cents')
+        );
+    }
+
     public function test_update_rejects_seat_price_above_maximum_when_total_seats_is_five(): void
     {
         config([
@@ -1695,7 +1730,8 @@ class TripsManagerTest extends TestCase
             'total_seats' => 4,
             'rear_max_two_passengers' => true,
             'seat_price_cents' => 1_500_000,
-            'maximum_trip_price_cents' => 6_226_000,
+            'recommended_trip_price_cents' => 6_226_160,
+            'maximum_trip_price_cents' => 7_658_177,
             'is_passenger' => false,
             'friendship_type_id' => Trip::PRIVACY_PUBLIC,
         ]);

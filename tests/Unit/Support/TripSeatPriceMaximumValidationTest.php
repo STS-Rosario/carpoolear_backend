@@ -12,7 +12,7 @@ class TripSeatPriceMaximumValidationTest extends TestCase
         $this->assertTrue(
             TripSeatPriceMaximumValidation::isWithinMaximum(
                 seatPriceCents: 1_500_000,
-                maximumTripPriceCents: 6_226_000,
+                recommendedTripPriceCents: 6_226_160,
                 rearMaxTwoPassengers: true,
                 totalSeats: 4
             )
@@ -24,9 +24,21 @@ class TripSeatPriceMaximumValidationTest extends TestCase
         $this->assertFalse(
             TripSeatPriceMaximumValidation::isWithinMaximum(
                 seatPriceCents: 1_500_000,
-                maximumTripPriceCents: 6_226_000,
+                recommendedTripPriceCents: 6_226_160,
                 rearMaxTwoPassengers: false,
                 totalSeats: 5
+            )
+        );
+    }
+
+    public function test_rejects_trip_240_edit_payload_with_four_offered_seats_and_five_lugares_layout(): void
+    {
+        $this->assertFalse(
+            TripSeatPriceMaximumValidation::isWithinMaximum(
+                seatPriceCents: 1_500_000,
+                recommendedTripPriceCents: 6_226_160,
+                rearMaxTwoPassengers: false,
+                totalSeats: 4
             )
         );
     }
@@ -36,7 +48,7 @@ class TripSeatPriceMaximumValidationTest extends TestCase
         $this->assertFalse(
             TripSeatPriceMaximumValidation::isWithinMaximum(
                 seatPriceCents: 1_500_000,
-                maximumTripPriceCents: 6_226_000,
+                recommendedTripPriceCents: 6_226_160,
                 rearMaxTwoPassengers: true,
                 totalSeats: 5
             )
