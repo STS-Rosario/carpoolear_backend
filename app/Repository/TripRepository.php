@@ -293,6 +293,8 @@ class TripRepository
                 }
             }
 
+            $this->clampSeatPriceToStoredMaximum($trip);
+
             return $trip;
         });
 
@@ -312,6 +314,35 @@ class TripRepository
      * Cap seat_price_cents at the maximum allowed seat price from trip info
      * (only when the max price module is enabled).
      */
+    private function clampSeatPriceToStoredMaximum(Trip $trip): void
+    {
+        if (! config('carpoolear.module_max_price_enabled')) {
+            return;
+        }
+
+        $trip->refresh();
+
+        $seatPriceCents = (int) $trip->seat_price_cents;
+        if ($seatPriceCents <= 0) {
+            return;
+        }
+
+        $maximumTripPriceCents = (int) ($trip->maximum_trip_price_cents ?? 0);
+        if ($maximumTripPriceCents <= 0) {
+            return;
+        }
+
+        $maximumSeatPriceCents = TripPriceHelper::seatPriceCentsFromTripPriceCents(
+            $maximumTripPriceCents,
+            $trip->rear_max_two_passengers
+        );
+
+        if ($seatPriceCents > $maximumSeatPriceCents) {
+            $trip->seat_price_cents = $maximumSeatPriceCents;
+            $trip->save();
+        }
+    }
+
     private function capSeatPriceAtMaximum(array $data, array $tripInfo, $rearMaxTwoPassengers): array
     {
         if (! isset($data['seat_price_cents']) || ! config('carpoolear.module_max_price_enabled')) {
