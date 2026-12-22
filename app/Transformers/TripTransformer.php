@@ -56,6 +56,7 @@ class TripTransformer extends TransformerAbstract
             'estimated_time' => $trip->estimated_time,
             'seat_price_cents' => $trip->seat_price_cents,
             'recommended_trip_price_cents' => $trip->recommended_trip_price_cents,
+            'maximum_trip_price_cents' => (int) ($trip->maximum_trip_price_cents ?? 0),
             'pricing_breakdown' => TripPricingBreakdown::forTrip($trip),
             'total_price' => $trip->total_price,
             'state' => $trip->state,

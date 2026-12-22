@@ -32,7 +32,8 @@ class TripMaximumSeatPrice
 
         return TripPriceHelper::seatPriceCentsFromTripPriceCents(
             $maximumTripPriceCents,
-            $trip->rear_max_two_passengers
+            $trip->rear_max_two_passengers,
+            (int) $trip->total_seats
         );
     }
 }

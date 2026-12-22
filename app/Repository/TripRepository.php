@@ -334,7 +334,8 @@ class TripRepository
 
         $maximumSeatPriceCents = TripPriceHelper::seatPriceCentsFromTripPriceCents(
             $maximumTripPriceCents,
-            $trip->rear_max_two_passengers
+            $trip->rear_max_two_passengers,
+            (int) $trip->total_seats
         );
 
         if ($seatPriceCents > $maximumSeatPriceCents) {
@@ -353,9 +354,13 @@ class TripRepository
             return $data;
         }
 
+        $totalSeats = isset($data['total_seats'])
+            ? (int) $data['total_seats']
+            : null;
         $maximumSeatPriceCents = TripPriceHelper::seatPriceCentsFromTripPriceCents(
             (int) $tripInfo['data']['maximum_trip_price_cents'],
-            $rearMaxTwoPassengers
+            $rearMaxTwoPassengers,
+            $totalSeats
         );
 
         if ($data['seat_price_cents'] > $maximumSeatPriceCents) {
