@@ -3165,7 +3165,7 @@ class TripRepositoryTest extends TestCase
         ]);
 
         $trip->refresh();
-        $this->assertSame(200, (int) $trip->seat_price_cents);
+        $this->assertSame(140, (int) $trip->seat_price_cents);
         $this->assertSame(700, (int) $trip->recommended_trip_price_cents);
     }
 
@@ -3204,12 +3204,12 @@ class TripRepositoryTest extends TestCase
         ]);
 
         $trip->refresh();
-        $this->assertSame(84, (int) $trip->seat_price_cents);
+        $this->assertSame(75, (int) $trip->seat_price_cents);
     }
 
     public function test_create_caps_seat_price_using_round_not_floor_when_maximum_divisor_five(): void
     {
-        // Mutation intent: `round(maximum / comfort occupants)` must stay `round` (335/5 → 67, not floor 66).
+        // Mutation intent: `round(recommended / comfort occupants)` must stay `round` (300/5 → 60, not floor 59).
         // Kills: `Line 115: RoundToFloor`, `Line 115: RoundToCeil` (create cap).
         Config::set('carpoolear.module_max_price_enabled', true);
         Config::set('carpoolear.module_trip_creation_payment_enabled', false);
@@ -3243,7 +3243,7 @@ class TripRepositoryTest extends TestCase
         ]);
 
         $trip->refresh();
-        $this->assertSame(67, (int) $trip->seat_price_cents);
+        $this->assertSame(60, (int) $trip->seat_price_cents);
     }
 
     public function test_create_does_not_lower_seat_price_when_it_equals_computed_maximum(): void
@@ -3274,14 +3274,14 @@ class TripRepositoryTest extends TestCase
             'co2' => 1,
             'description' => 'test',
             'mail_send' => false,
-            'seat_price_cents' => 200,
+            'seat_price_cents' => 140,
             'points' => [
                 ['lat' => -34.6, 'lng' => -58.4, 'json_address' => ['id' => 602, 'ciudad' => 'Origen']],
             ],
         ]);
 
         $trip->refresh();
-        $this->assertSame(200, (int) $trip->seat_price_cents);
+        $this->assertSame(140, (int) $trip->seat_price_cents);
     }
 
     public function test_create_keeps_seat_price_when_cap_not_required_or_module_disabled(): void
@@ -4372,9 +4372,9 @@ class TripRepositoryTest extends TestCase
             [$geoService, $mercadoPagoService, $mapboxService]
         )->makePartial();
         $repo->shouldReceive('getTripInfo')->andReturn(
-            ['status' => true, 'data' => ['maximum_trip_price_cents' => 1003, 'recommended_trip_price_cents' => 777]],
-            ['status' => true, 'data' => ['maximum_trip_price_cents' => 1001, 'recommended_trip_price_cents' => 778]],
-            ['status' => true, 'data' => ['maximum_trip_price_cents' => 1003, 'recommended_trip_price_cents' => 779]],
+            ['status' => true, 'data' => ['maximum_trip_price_cents' => 1003, 'recommended_trip_price_cents' => 1003]],
+            ['status' => true, 'data' => ['maximum_trip_price_cents' => 1001, 'recommended_trip_price_cents' => 1001]],
+            ['status' => true, 'data' => ['maximum_trip_price_cents' => 1003, 'recommended_trip_price_cents' => 1003]],
         );
 
         $trip = Trip::factory()->create([
@@ -4387,7 +4387,7 @@ class TripRepositoryTest extends TestCase
             ['lat' => -34.59, 'lng' => -58.39, 'json_address' => ['id' => 802, 'ciudad' => 'B']],
         ]);
 
-        // 1003 / 4 rear-comfort occupants = 250.75 -> round = 251.
+        // recommended 1003 / 4 rear-comfort occupants = 250.75 -> round = 251.
         $updated1 = $repo->update($trip, [
             'total_seats' => 3,
             'rear_max_two_passengers' => true,
@@ -4400,7 +4400,7 @@ class TripRepositoryTest extends TestCase
         $updated1->refresh();
         $this->assertSame(251, (int) $updated1->seat_price_cents);
 
-        // 1001 / 4 = 250.25 -> round = 250 (different from ceil=251).
+        // recommended 1001 / 4 = 250.25 -> round = 250 (different from ceil=251).
         $updated2 = $repo->update($trip->fresh(), [
             'total_seats' => 3,
             'rear_max_two_passengers' => true,
@@ -4425,6 +4425,43 @@ class TripRepositoryTest extends TestCase
         ]);
         $updated3->refresh();
         $this->assertSame(240, (int) $updated3->seat_price_cents);
+    }
+
+    public function test_update_caps_seat_price_when_rear_comfort_changes_without_resending_points(): void
+    {
+        Config::set('carpoolear.module_max_price_enabled', true);
+        Config::set('carpoolear.module_trip_creation_payment_enabled', false);
+
+        $geoService = Mockery::mock(GeoService::class);
+        $geoService->shouldReceive('getPaidRegions')->andReturn([]);
+        $geoService->shouldReceive('doStopsRequireSellado')->andReturn(false);
+
+        $mercadoPagoService = Mockery::mock(MercadoPagoService::class);
+        $mapboxService = Mockery::mock(MapboxDirectionsRouteService::class);
+
+        /** @var TripRepository $repo */
+        $repo = Mockery::mock(
+            TripRepository::class,
+            [$geoService, $mercadoPagoService, $mapboxService]
+        )->makePartial();
+
+        $trip = Trip::factory()->create([
+            'total_seats' => 4,
+            'rear_max_two_passengers' => true,
+            'seat_price_cents' => 1_500_000,
+            'recommended_trip_price_cents' => 6_200_000,
+            'maximum_trip_price_cents' => 7_658_177,
+            'state' => Trip::STATE_READY,
+        ]);
+
+        $updated = $repo->update($trip, [
+            'total_seats' => 5,
+            'rear_max_two_passengers' => false,
+            'seat_price_cents' => 1_500_000,
+        ]);
+
+        $updated->refresh();
+        $this->assertSame(1_240_000, (int) $updated->seat_price_cents);
     }
 
     public function test_update_does_not_lower_seat_price_when_it_equals_computed_maximum(): void
@@ -4453,7 +4490,7 @@ class TripRepositoryTest extends TestCase
         $trip = Trip::factory()->create([
             'total_seats' => 1,
             'rear_max_two_passengers' => false,
-            'seat_price_cents' => 200,
+            'seat_price_cents' => 140,
             'state' => Trip::STATE_READY,
         ]);
         $repo->addPoints($trip, [
@@ -4463,7 +4500,7 @@ class TripRepositoryTest extends TestCase
 
         $updated = $repo->update($trip, [
             'total_seats' => 1,
-            'seat_price_cents' => 200,
+            'seat_price_cents' => 140,
             'points' => [
                 ['lat' => -34.61, 'lng' => -58.41, 'json_address' => ['id' => 813, 'ciudad' => 'C']],
                 ['lat' => -34.58, 'lng' => -58.38, 'json_address' => ['id' => 814, 'ciudad' => 'D']],
@@ -4471,7 +4508,7 @@ class TripRepositoryTest extends TestCase
         ]);
 
         $updated->refresh();
-        $this->assertSame(200, (int) $updated->seat_price_cents);
+        $this->assertSame(140, (int) $updated->seat_price_cents);
     }
 
     public function test_update_replaces_points_persists_recommended_price_and_maps_payment_coords(): void

@@ -293,6 +293,8 @@ class TripRepository
                 }
             }
 
+            $this->clampSeatPriceToStoredMaximum($trip);
+
             return $trip;
         });
 
@@ -312,19 +314,53 @@ class TripRepository
      * Cap seat_price_cents at the maximum allowed seat price from trip info
      * (only when the max price module is enabled).
      */
+    private function clampSeatPriceToStoredMaximum(Trip $trip): void
+    {
+        if (! config('carpoolear.module_max_price_enabled')) {
+            return;
+        }
+
+        $trip->refresh();
+
+        $seatPriceCents = (int) $trip->seat_price_cents;
+        if ($seatPriceCents <= 0) {
+            return;
+        }
+
+        $recommendedTripPriceCents = (int) ($trip->recommended_trip_price_cents ?? 0);
+        if ($recommendedTripPriceCents <= 0) {
+            return;
+        }
+
+        $maximumSeatPriceCents = TripPriceHelper::seatPriceCentsFromTripPriceCents(
+            $recommendedTripPriceCents,
+            $trip->rear_max_two_passengers,
+            (int) $trip->total_seats
+        );
+
+        if ($seatPriceCents > $maximumSeatPriceCents) {
+            $trip->seat_price_cents = $maximumSeatPriceCents;
+            $trip->save();
+        }
+    }
+
     private function capSeatPriceAtMaximum(array $data, array $tripInfo, $rearMaxTwoPassengers): array
     {
         if (! isset($data['seat_price_cents']) || ! config('carpoolear.module_max_price_enabled')) {
             return $data;
         }
 
-        if (! $tripInfo['status'] || ! isset($tripInfo['data']['maximum_trip_price_cents'])) {
+        if (! $tripInfo['status'] || ! isset($tripInfo['data']['recommended_trip_price_cents'])) {
             return $data;
         }
 
+        $totalSeats = isset($data['total_seats'])
+            ? (int) $data['total_seats']
+            : null;
         $maximumSeatPriceCents = TripPriceHelper::seatPriceCentsFromTripPriceCents(
-            (int) $tripInfo['data']['maximum_trip_price_cents'],
-            $rearMaxTwoPassengers
+            (int) $tripInfo['data']['recommended_trip_price_cents'],
+            $rearMaxTwoPassengers,
+            $totalSeats
         );
 
         if ($data['seat_price_cents'] > $maximumSeatPriceCents) {

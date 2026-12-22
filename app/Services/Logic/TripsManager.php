@@ -17,6 +17,7 @@ use STS\Models\User;
 use STS\Notifications\FriendTripInviteNotification;
 use STS\Repository\TripRepository;
 use STS\Services\FriendTripAlertService;
+use STS\Support\TripSeatPriceMaximumValidation;
 use Validator;
 
 class TripsManager extends BaseManager
@@ -190,6 +191,7 @@ class TripsManager extends BaseManager
                 }
             }
 
+            $tripInfoCheck = null;
             if (isset($data['points']) && is_array($data['points'])) {
                 $tripInfoCheck = $this->tripRepo->getTripInfo($data['points']);
                 if (($tripInfoCheck['error_code'] ?? null) === 'routing_service_unavailable') {
@@ -199,6 +201,10 @@ class TripsManager extends BaseManager
 
                     return;
                 }
+            }
+
+            if (! $this->assertSeatPriceWithinMaximum($data, null, $tripInfoCheck)) {
+                return;
             }
 
             $data['user_id'] = $user->id;
@@ -368,6 +374,65 @@ class TripsManager extends BaseManager
         return $value !== null && trim((string) $value) !== '';
     }
 
+    private function assertSeatPriceWithinMaximum(
+        array $data,
+        ?Trip $trip,
+        ?array $tripInfoCheck
+    ): bool {
+        if (! config('carpoolear.module_max_price_enabled')) {
+            return true;
+        }
+
+        if (! $this->isDriverTrip($data, $trip)) {
+            return true;
+        }
+
+        $seatPriceCents = array_key_exists('seat_price_cents', $data)
+            ? (int) $data['seat_price_cents']
+            : (int) ($trip?->seat_price_cents ?? 0);
+
+        if ($seatPriceCents <= 0) {
+            return true;
+        }
+
+        $recommendedTripPriceCents = 0;
+        if (
+            is_array($tripInfoCheck)
+            && ($tripInfoCheck['status'] ?? false)
+            && isset($tripInfoCheck['data']['recommended_trip_price_cents'])
+        ) {
+            $recommendedTripPriceCents = (int) $tripInfoCheck['data']['recommended_trip_price_cents'];
+        } elseif ($trip) {
+            $recommendedTripPriceCents = (int) ($trip->recommended_trip_price_cents ?? 0);
+        }
+
+        if ($recommendedTripPriceCents <= 0) {
+            return true;
+        }
+
+        $rearMaxTwoPassengers = array_key_exists('rear_max_two_passengers', $data)
+            ? $data['rear_max_two_passengers']
+            : ($trip?->rear_max_two_passengers ?? false);
+        $totalSeats = (int) ($data['total_seats'] ?? $trip?->total_seats ?? 0);
+
+        if (
+            TripSeatPriceMaximumValidation::isWithinMaximum(
+                $seatPriceCents,
+                $recommendedTripPriceCents,
+                $rearMaxTwoPassengers,
+                $totalSeats
+            )
+        ) {
+            return true;
+        }
+
+        $messageBag = new MessageBag;
+        $messageBag->add('seat_price_cents', 'seat_price_exceeds_maximum');
+        $this->setErrors($messageBag);
+
+        return false;
+    }
+
     public function update($user, $trip_id, array $data)
     {
         $trip = $this->tripRepo->show($user, $trip_id);
@@ -411,6 +476,7 @@ class TripsManager extends BaseManager
                         return;
                     }
 
+                    $tripInfoCheck = null;
                     if (isset($data['points']) && is_array($data['points'])) {
                         $tripInfoCheck = $this->tripRepo->getTripInfo($data['points']);
                         if (($tripInfoCheck['error_code'] ?? null) === 'routing_service_unavailable') {
@@ -420,6 +486,10 @@ class TripsManager extends BaseManager
 
                             return;
                         }
+                    }
+
+                    if (! $this->assertSeatPriceWithinMaximum($data, $trip, $tripInfoCheck)) {
+                        return;
                     }
 
                     // Check if trip_date is being updated and crosses the finished boundary
