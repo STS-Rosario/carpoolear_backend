@@ -8,16 +8,16 @@ final class TripSeatPriceMaximumValidation
 {
     public static function isWithinMaximum(
         int $seatPriceCents,
-        int $recommendedTripPriceCents,
+        int $maximumTripPriceCents,
         mixed $rearMaxTwoPassengers,
         ?int $totalSeats = null
     ): bool {
-        if ($seatPriceCents <= 0 || $recommendedTripPriceCents <= 0) {
+        if ($seatPriceCents <= 0 || $maximumTripPriceCents <= 0) {
             return true;
         }
 
         $maximumSeatPriceCents = TripPriceHelper::seatPriceCentsFromTripPriceCents(
-            $recommendedTripPriceCents,
+            $maximumTripPriceCents,
             $rearMaxTwoPassengers,
             $totalSeats
         );

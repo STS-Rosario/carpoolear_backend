@@ -1694,7 +1694,7 @@ class TripsManagerTest extends TestCase
             'user_id' => $driver->id,
             'total_seats' => 3,
             'rear_max_two_passengers' => true,
-            'seat_price_cents' => 1_500_000,
+            'seat_price_cents' => 1_600_000,
             'recommended_trip_price_cents' => 6_226_160,
             'maximum_trip_price_cents' => 7_658_177,
             'is_passenger' => false,
@@ -1706,7 +1706,7 @@ class TripsManagerTest extends TestCase
         $result = $manager->update($driver, $trip->id, [
             'total_seats' => 4,
             'rear_max_two_passengers' => 0,
-            'seat_price_cents' => 1_500_000,
+            'seat_price_cents' => 1_600_000,
         ]);
 
         $this->assertNull($result);
@@ -1729,7 +1729,7 @@ class TripsManagerTest extends TestCase
             'user_id' => $driver->id,
             'total_seats' => 4,
             'rear_max_two_passengers' => true,
-            'seat_price_cents' => 1_500_000,
+            'seat_price_cents' => 1_600_000,
             'recommended_trip_price_cents' => 6_226_160,
             'maximum_trip_price_cents' => 7_658_177,
             'is_passenger' => false,
@@ -1741,7 +1741,7 @@ class TripsManagerTest extends TestCase
         $result = $manager->update($driver, $trip->id, [
             'total_seats' => 5,
             'rear_max_two_passengers' => 0,
-            'seat_price_cents' => 1_500_000,
+            'seat_price_cents' => 1_600_000,
         ]);
 
         $this->assertNull($result);
@@ -1751,7 +1751,7 @@ class TripsManagerTest extends TestCase
             $manager->getErrors()->first('seat_price_cents')
         );
         $trip->refresh();
-        $this->assertSame(1_500_000, (int) $trip->seat_price_cents);
+        $this->assertSame(1_600_000, (int) $trip->seat_price_cents);
         $this->assertSame(4, (int) $trip->total_seats);
     }
 }
