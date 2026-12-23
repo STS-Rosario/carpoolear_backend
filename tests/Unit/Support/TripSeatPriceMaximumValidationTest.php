@@ -7,12 +7,30 @@ use STS\Support\TripSeatPriceMaximumValidation;
 
 class TripSeatPriceMaximumValidationTest extends TestCase
 {
+    private const RECOMMENDED_TRIP_PRICE_CENTS = 6_345_351;
+
+    private const MAXIMUM_TRIP_PRICE_CENTS = 7_297_139;
+
+    public function test_allows_contribution_above_recommended_cap_when_below_maximum_cap(): void
+    {
+        $seatAboveRecommendedCap = 1_600_000;
+
+        $this->assertTrue(
+            TripSeatPriceMaximumValidation::isWithinMaximum(
+                seatPriceCents: $seatAboveRecommendedCap,
+                maximumTripPriceCents: self::MAXIMUM_TRIP_PRICE_CENTS,
+                rearMaxTwoPassengers: true,
+                totalSeats: 4
+            )
+        );
+    }
+
     public function test_allows_contribution_at_four_seat_cap(): void
     {
         $this->assertTrue(
             TripSeatPriceMaximumValidation::isWithinMaximum(
                 seatPriceCents: 1_500_000,
-                recommendedTripPriceCents: 6_226_160,
+                maximumTripPriceCents: self::MAXIMUM_TRIP_PRICE_CENTS,
                 rearMaxTwoPassengers: true,
                 totalSeats: 4
             )
@@ -23,8 +41,8 @@ class TripSeatPriceMaximumValidationTest extends TestCase
     {
         $this->assertFalse(
             TripSeatPriceMaximumValidation::isWithinMaximum(
-                seatPriceCents: 1_500_000,
-                recommendedTripPriceCents: 6_226_160,
+                seatPriceCents: 1_600_000,
+                maximumTripPriceCents: self::MAXIMUM_TRIP_PRICE_CENTS,
                 rearMaxTwoPassengers: false,
                 totalSeats: 5
             )
@@ -35,8 +53,8 @@ class TripSeatPriceMaximumValidationTest extends TestCase
     {
         $this->assertFalse(
             TripSeatPriceMaximumValidation::isWithinMaximum(
-                seatPriceCents: 1_500_000,
-                recommendedTripPriceCents: 6_226_160,
+                seatPriceCents: 1_600_000,
+                maximumTripPriceCents: self::MAXIMUM_TRIP_PRICE_CENTS,
                 rearMaxTwoPassengers: false,
                 totalSeats: 4
             )
@@ -47,8 +65,8 @@ class TripSeatPriceMaximumValidationTest extends TestCase
     {
         $this->assertFalse(
             TripSeatPriceMaximumValidation::isWithinMaximum(
-                seatPriceCents: 1_500_000,
-                recommendedTripPriceCents: 6_226_160,
+                seatPriceCents: 1_600_000,
+                maximumTripPriceCents: self::MAXIMUM_TRIP_PRICE_CENTS,
                 rearMaxTwoPassengers: true,
                 totalSeats: 5
             )
