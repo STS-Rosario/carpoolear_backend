@@ -80,6 +80,7 @@ class Trip extends Model
             'weekly_schedule_time',
             'description',
             'total_seats',
+            'max_total_seats',
             'friendship_type_id',
             'distance',
             'selected_route_index',
