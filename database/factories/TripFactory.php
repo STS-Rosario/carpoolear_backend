@@ -13,6 +13,15 @@ class TripFactory extends Factory
 {
     protected $model = \STS\Models\Trip::class;
 
+    public function configure(): static
+    {
+        return $this->afterMaking(function (\STS\Models\Trip $trip) {
+            if ($trip->max_total_seats === null && $trip->total_seats !== null) {
+                $trip->max_total_seats = (int) $trip->total_seats;
+            }
+        });
+    }
+
     /**
      * Define the model's default state.
      *
