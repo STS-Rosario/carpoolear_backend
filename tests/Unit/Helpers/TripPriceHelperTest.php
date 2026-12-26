@@ -34,4 +34,14 @@ class TripPriceHelperTest extends TestCase
             TripPriceHelper::seatPriceCentsFromTripPriceCents($tripPriceCents, true)
         );
     }
+
+    public function test_occupants_use_five_place_divisor_when_total_seats_is_five(): void
+    {
+        $this->assertSame(5, TripPriceHelper::occupantsForPriceCalculation(true, 5));
+        $this->assertSame(4, TripPriceHelper::occupantsForPriceCalculation(true, 4));
+        $this->assertSame(
+            1_245_200,
+            TripPriceHelper::seatPriceCentsFromTripPriceCents(6_226_000, true, 5)
+        );
+    }
 }

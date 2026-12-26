@@ -7,6 +7,7 @@ use MercadoPago\Resources\PreApprovalPlan;
 use MercadoPago\Resources\Preference;
 use STS\Http\Middleware\UserAdmin;
 use STS\Models\DonationPayment;
+use STS\Models\DonationSubscription;
 use STS\Models\DonationTier;
 use STS\Models\User;
 use Tests\TestCase;
@@ -526,6 +527,87 @@ class PlatformDonationApiTest extends TestCase
     public function test_donation_payment_status_returns_not_found_for_unknown_id(): void
     {
         $this->getJson('/api/donations/payments/999999')->assertNotFound();
+    }
+
+    public function test_cancel_monthly_subscription_cancels_mercado_pago_and_club_membership(): void
+    {
+        $user = User::factory()->create([
+            'monthly_donate' => true,
+            'club_carpoolear_joined_at' => now(),
+        ]);
+        $tier = DonationTier::where('slug', 'cafe')->firstOrFail();
+        $subscription = DonationSubscription::create([
+            'user_id' => $user->id,
+            'donation_tier_id' => $tier->id,
+            'mp_preapproval_id' => 'preapproval-cancel-test',
+            'status' => 'authorized',
+            'transaction_amount_cents' => $tier->amount_cents,
+        ]);
+
+        $this->mock(\STS\Services\MercadoPagoService::class, function ($mock) {
+            $mock->shouldReceive('cancelPreapproval')
+                ->once()
+                ->with('preapproval-cancel-test')
+                ->andReturnNull();
+        });
+
+        $this->actingAs($user, 'api')
+            ->deleteJson('/api/users/me/donations/subscription')
+            ->assertOk()
+            ->assertJson(['status' => 'cancelled']);
+
+        $this->assertDatabaseHas('donation_subscriptions', [
+            'id' => $subscription->id,
+            'status' => 'cancelled',
+        ]);
+        $user->refresh();
+        $this->assertFalse($user->monthly_donate);
+        $this->assertNotNull($user->club_carpoolear_left_at);
+    }
+
+    public function test_cancel_monthly_subscription_requires_an_active_subscription(): void
+    {
+        $user = User::factory()->create(['monthly_donate' => false]);
+
+        $this->actingAs($user, 'api')
+            ->deleteJson('/api/users/me/donations/subscription')
+            ->assertNotFound();
+    }
+
+    public function test_subscription_status_reports_in_app_cancel_when_authorized(): void
+    {
+        $user = User::factory()->create();
+        $tier = DonationTier::where('slug', 'cafe')->firstOrFail();
+        DonationSubscription::create([
+            'user_id' => $user->id,
+            'donation_tier_id' => $tier->id,
+            'status' => 'authorized',
+            'transaction_amount_cents' => $tier->amount_cents,
+        ]);
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/users/me/donations/subscription')
+            ->assertOk()
+            ->assertExactJson([
+                'can_cancel_in_app' => true,
+                'has_authorized_subscription' => true,
+            ]);
+    }
+
+    public function test_subscription_status_reports_support_ticket_path_for_legacy_monthly_donate_only(): void
+    {
+        $user = User::factory()->create([
+            'monthly_donate' => true,
+            'club_carpoolear_joined_at' => now(),
+        ]);
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/users/me/donations/subscription')
+            ->assertOk()
+            ->assertExactJson([
+                'can_cancel_in_app' => false,
+                'has_authorized_subscription' => false,
+            ]);
     }
 
     public function test_admin_donation_summary_returns_totals(): void

@@ -78,6 +78,7 @@ class TripTransformerTest extends TestCase
             'estimated_time',
             'seat_price_cents',
             'recommended_trip_price_cents',
+            'maximum_trip_price_cents',
             'pricing_breakdown',
             'total_price',
             'state',
