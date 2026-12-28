@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "H65F9YMYCQ.com.sts.carpoolear",
+        "paths": [
+          "/app/setting/identity-validation",
+          "/app/setting/identity-validation/*"
+        ]
+      }
+    ]
+  }
+}

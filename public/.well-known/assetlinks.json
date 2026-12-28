@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sts.carpoolear",
+      "sha256_cert_fingerprints": [
+        "6A:1C:39:97:9D:DF:40:2E:E0:66:1E:ED:91:4C:5F:00:EA:60:82:F3:59:DB:71:49:96:1F:F2:72:28:D1:C9:FB"
+      ]
+    }
+  }
+]
