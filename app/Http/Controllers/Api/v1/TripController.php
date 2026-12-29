@@ -142,7 +142,12 @@ class TripController extends Controller
             ]);
         }
 
-        $data = $request->all();
+        $validated = $request->validate([
+            'page' => 'sometimes|integer|min:1',
+            'page_size' => 'sometimes|integer|min:1|max:100',
+        ]);
+
+        $data = array_merge($request->all(), $validated);
 
         if (! isset($data['page_size'])) {
             $data['page_size'] = 20;

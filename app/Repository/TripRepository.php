@@ -718,8 +718,8 @@ class TripRepository
             'ratings',
         ]);
 
-        $pageNumber = isset($data['page']) ? $data['page'] : null;
-        $pageSize = isset($data['page_size']) ? $data['page_size'] : null;
+        $pageNumber = isset($data['page']) ? (int) $data['page'] : null;
+        $pageSize = isset($data['page_size']) ? (int) $data['page_size'] : null;
 
         // DB::enableQueryLog();
         $pagination = make_pagination($trips, $pageNumber, $pageSize);
