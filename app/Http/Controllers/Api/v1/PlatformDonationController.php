@@ -53,9 +53,13 @@ class PlatformDonationController extends Controller
         return response()->json($result);
     }
 
-    public function paymentStatus(int $paymentId): JsonResponse
+    public function paymentStatus(string $paymentId): JsonResponse
     {
-        $payment = DonationPayment::query()->find($paymentId);
+        if ($paymentId === '' || ! ctype_digit($paymentId)) {
+            abort(404);
+        }
+
+        $payment = DonationPayment::query()->find((int) $paymentId);
         if (! $payment) {
             abort(404);
         }

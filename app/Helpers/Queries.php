@@ -9,7 +9,9 @@ function match_array($data)
 
 function make_pagination($query, $pageNumber = null, $pageSize = null)
 {
-    if (! $pageNumber) {
+    if ($pageNumber !== null && $pageNumber !== '') {
+        $pageNumber = max(1, (int) $pageNumber);
+    } else {
         $pageNumber = 1;
     }
 
@@ -20,6 +22,8 @@ function make_pagination($query, $pageNumber = null, $pageSize = null)
     if ($pageSize === null) {
         return $query->get();
     }
+
+    $pageSize = max(1, (int) $pageSize);
 
     Paginator::currentPageResolver(function () use ($pageNumber) {
         return $pageNumber;

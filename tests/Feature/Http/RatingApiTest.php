@@ -418,6 +418,37 @@ class RatingApiTest extends TestCase
         ]);
     }
 
+    public function test_rate_does_not_500_when_pending_rating_row_has_null_created_at(): void
+    {
+        $voter = User::factory()->create(['active' => true, 'banned' => false]);
+        $rated = User::factory()->create(['active' => true, 'banned' => false]);
+        $trip = Trip::factory()->create(['user_id' => $voter->id]);
+
+        $rating = $this->persistRating([
+            'trip_id' => $trip->id,
+            'user_id_from' => $voter->id,
+            'user_id_to' => $rated->id,
+            'user_to_type' => Passenger::TYPE_PASAJERO,
+            'user_to_state' => Passenger::STATE_ACCEPTED,
+            'rating' => null,
+            'comment' => '',
+            'reply_comment' => '',
+            'voted' => false,
+            'voted_hash' => '',
+            'rate_at' => null,
+            'available' => 0,
+        ]);
+
+        DB::table('rating')->where('id', $rating->id)->update(['created_at' => null]);
+
+        $this->actingAs($voter, 'api');
+
+        $this->postJson("api/trips/{$trip->id}/rate/{$rated->id}", [
+            'rating' => 1,
+            'comment' => 'Legacy row',
+        ])->assertOk()->assertExactJson(['data' => 'ok']);
+    }
+
     public function test_rate_as_passenger_stores_paid_more_report_for_the_driver(): void
     {
         $passenger = User::factory()->create(['active' => true, 'banned' => false]);
