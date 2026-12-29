@@ -65,9 +65,17 @@ class RatingManager extends BaseManager
         if (! $rate) {
             return null;
         }
-        if (! $rate->voted && $rate->created_at->addDays(Rating::RATING_INTERVAL)->gte(Carbon::now())) {
+        if ($rate->voted) {
+            return null;
+        }
+        if ($rate->created_at === null) {
             return $rate;
         }
+        if ($rate->created_at->copy()->addDays(Rating::RATING_INTERVAL)->gte(Carbon::now())) {
+            return $rate;
+        }
+
+        return null;
     }
 
     public function getRatings($user, $data = [])
