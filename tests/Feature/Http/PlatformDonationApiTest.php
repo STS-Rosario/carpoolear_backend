@@ -529,6 +529,12 @@ class PlatformDonationApiTest extends TestCase
         $this->getJson('/api/donations/payments/999999')->assertNotFound();
     }
 
+    public function test_donation_payment_status_returns_not_found_for_non_numeric_id(): void
+    {
+        $this->getJson('/api/donations/payments/not-a-payment-id')
+            ->assertNotFound();
+    }
+
     public function test_cancel_monthly_subscription_cancels_mercado_pago_and_club_membership(): void
     {
         $user = User::factory()->create([
