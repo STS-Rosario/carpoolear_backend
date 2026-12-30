@@ -149,6 +149,12 @@ class UsersManager extends BaseManager
             return;
         } else {
             $data['emails_notifications'] = true;
+            if (! isset($data['unaswered_messages_limit'])) {
+                $data['unaswered_messages_limit'] = (int) config(
+                    'carpoolear.default_unaswered_messages_limit',
+                    8
+                );
+            }
             if (isset($data['password'])) {
                 $data['password'] = bcrypt($data['password']);
             }
