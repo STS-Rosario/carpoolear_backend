@@ -507,6 +507,16 @@ class UsersManagerTest extends TestCase
         Event::assertDispatched(CreateEvent::class, fn ($e) => (int) $e->id === (int) $user->id);
     }
 
+    public function test_create_persists_default_unaswered_messages_limit_of_eight(): void
+    {
+        Event::fake([CreateEvent::class]);
+        $email = 'limit-default-'.uniqid('', true).'@example.com';
+        $user = $this->manager()->create($this->validRegistrationPayload($email));
+
+        $this->assertInstanceOf(User::class, $user);
+        $this->assertSame(8, (int) $user->fresh()->unaswered_messages_limit);
+    }
+
     public function test_create_bans_user_when_name_contains_configured_banned_word(): void
     {
         Event::fake([CreateEvent::class]);
@@ -620,6 +630,26 @@ class UsersManagerTest extends TestCase
 
         $this->assertInstanceOf(User::class, $out);
         $this->assertSame('new profile text', $user->fresh()->description);
+        Event::assertDispatched(UpdateEvent::class);
+    }
+
+    public function test_update_ignores_unaswered_messages_limit_from_self_service_profile_edit(): void
+    {
+        Event::fake([UpdateEvent::class]);
+        $user = User::factory()->create([
+            'description' => 'before',
+            'unaswered_messages_limit' => 8,
+        ]);
+
+        $out = $this->manager()->update($user, [
+            'unaswered_messages_limit' => 2,
+            'description' => 'after',
+        ]);
+
+        $this->assertInstanceOf(User::class, $out);
+        $fresh = $user->fresh();
+        $this->assertSame(8, (int) $fresh->unaswered_messages_limit);
+        $this->assertSame('after', $fresh->description);
         Event::assertDispatched(UpdateEvent::class);
     }
 
