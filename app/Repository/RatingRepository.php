@@ -53,7 +53,9 @@ class RatingRepository
 
         // $ratings->where('created_at', '<=', Carbon::Now()->subDays(RatingModel::RATING_INTERVAL));
 
-        $ratings->orderBy('created_at', 'desc');
+        // Order by the date clients display; `created_at` is only when the pending rating was generated.
+        $ratings->orderByRaw('COALESCE(rate_at, created_at) DESC')
+            ->orderByDesc('id');
 
         $pageNumber = isset($data['page']) ? $data['page'] : null;
         $pageSize = isset($data['page_size']) ? $data['page_size'] : null;
