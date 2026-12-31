@@ -22,6 +22,7 @@ return [
     'module_user_request_limited_hours_range' => (int) env('MODULE_USER_REQUEST_LIMITED_HOURS_RANGE', 2),
     'module_send_full_trip_message' => env('MODULE_SEND_FULL_TRIP_MESSAGE', false),
     'module_unaswered_message_limit' => env('MODULE_UNASWERED_MESSAGE_LIMIT', false),
+    'default_unaswered_messages_limit' => (int) env('DEFAULT_UNASWERED_MESSAGES_LIMIT', 8),
     // When true, the Vue app shows response speed and response rate for the driver on trip cards (TripDriver.vue).
     'module_conversation_average_delay' => env('MODULE_CONVERSATION_AVERAGE_DELAY', false),
     'module_trip_seats_payment' => env('MODULE_TRIP_SEATS_PAYMENT', false),
@@ -179,7 +180,7 @@ return [
             'data_visibility',
             'do_not_alert_request_seat', 'do_not_alert_accept_passenger',
             'do_not_alert_pending_rates', 'do_not_alert_pricing',
-            'autoaccept_requests', 'unaswered_messages_limit',
+            'autoaccept_requests',
             'on_boarding_view',
             'user_be_driver', 'driver_data_docs',
             'account_number', 'account_type', 'account_bank',

@@ -39,6 +39,7 @@ class UserFactory extends Factory
             'image' => 'default.png',
             'autoaccept_requests' => false,
             'on_boarding_view' => false,
+            'unaswered_messages_limit' => (int) config('carpoolear.default_unaswered_messages_limit', 8),
         ];
     }
 

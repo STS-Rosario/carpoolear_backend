@@ -287,4 +287,18 @@ class UserEditablePropertiesServiceTest extends TestCase
         ]);
         $this->assertFalse($service->isNameLockedByIdentityValidation($unverified));
     }
+
+    public function test_unaswered_messages_limit_is_not_self_service_editable(): void
+    {
+        $service = new UserEditablePropertiesService;
+
+        $this->assertFalse($service->isPropertyAllowed('unaswered_messages_limit', false));
+        $this->assertFalse($service->isPropertyAllowed('unaswered_messages_limit', true));
+
+        $filtered = $service->filterForUser([
+            'description' => 'Bio',
+            'unaswered_messages_limit' => 2,
+        ], false);
+        $this->assertSame(['description' => 'Bio'], $filtered);
+    }
 }
