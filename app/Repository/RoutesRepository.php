@@ -3,6 +3,7 @@
 namespace STS\Repository;
 
 use STS\Models\NodeGeo;
+use STS\Support\TripLocationAutocompleteSearch;
 
 class RoutesRepository
 {
@@ -30,10 +31,12 @@ class RoutesRepository
     {
         // sometime someone will implement full text search
         $query = NodeGeo::query();
-        $query->whereRaw(
-            "CONCAT_WS(' ', name, alt_name, state, country) like ?",
-            '%'.$name.'%'
-        );
+        foreach (TripLocationAutocompleteSearch::tokensFromInput((string) $name) as $token) {
+            $query->whereRaw(
+                "CONCAT_WS(' ', name, alt_name, state, country) like ?",
+                '%'.$token.'%'
+            );
+        }
 
         if (! $multicountry) {
             $query->where('country', $country);
