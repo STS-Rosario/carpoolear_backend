@@ -375,9 +375,36 @@ class RatingRepositoryTest extends TestCase
         $this->assertCount(2, $allAvailable);
     }
 
-    public function test_get_ratings_orders_by_created_at_desc(): void
+    public function test_get_ratings_orders_by_rate_at_desc(): void
     {
-        // Mutation intent: preserve orderBy('created_at', 'desc').
+        // Clients display `rate_at`, which can be up to RATING_INTERVAL days after `created_at`.
+        $driver = User::factory()->create();
+        $passenger = User::factory()->create();
+        $trip = Trip::factory()->create(['user_id' => $driver->id]);
+        $ratedLate = $this->seedRating($passenger, $driver, $trip, [
+            'voted_hash' => 'rate-at-late',
+            'rate_at' => Carbon::parse('2025-01-12 10:00:00'),
+        ]);
+        $ratedLate->forceFill(['created_at' => Carbon::parse('2025-01-01 10:00:00')])->saveQuietly();
+        $ratedEarly = $this->seedRating($passenger, $driver, $trip, [
+            'voted_hash' => 'rate-at-early',
+            'rate_at' => Carbon::parse('2025-01-06 10:00:00'),
+        ]);
+        $ratedEarly->forceFill(['created_at' => Carbon::parse('2025-01-05 10:00:00')])->saveQuietly();
+        $withoutRateAt = $this->seedRating($passenger, $driver, $trip, ['voted_hash' => 'rate-at-null']);
+        $withoutRateAt->forceFill(['created_at' => Carbon::parse('2025-01-08 10:00:00')])->saveQuietly();
+
+        $rows = (new RatingRepository)->getRatings($driver, []);
+
+        $this->assertSame(
+            [$ratedLate->id, $withoutRateAt->id, $ratedEarly->id],
+            $rows->pluck('id')->all()
+        );
+    }
+
+    public function test_get_ratings_falls_back_to_created_at_desc_without_rate_at(): void
+    {
+        // Mutation intent: preserve the created_at fallback when rate_at is null.
         $driver = User::factory()->create();
         $passenger = User::factory()->create();
         $trip = Trip::factory()->create(['user_id' => $driver->id]);
