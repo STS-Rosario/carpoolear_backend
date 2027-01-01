@@ -189,6 +189,29 @@ class RoutesRepositoryTest extends TestCase
         $this->assertSame($match->id, $rows->first()->id);
     }
 
+    public function test_autocomplete_matches_when_query_uses_chile_instead_of_chl_code(): void
+    {
+        $suffix = substr(uniqid('', true), 0, 8);
+        $city = 'Santiago '.$suffix;
+        $match = $this->makeNode([
+            'name' => $city,
+            'state' => 'Región Metropolitana',
+            'country' => 'CHL',
+            'importance' => 80,
+        ]);
+        $this->makeNode([
+            'name' => 'Santiago '.$suffix,
+            'state' => 'Guayas',
+            'country' => 'ECU',
+            'importance' => 100,
+        ]);
+
+        $rows = $this->repo()->autocomplete('Santiago '.$suffix.' Chile', 'CHL', false);
+
+        $this->assertCount(1, $rows);
+        $this->assertSame($match->id, $rows->first()->id);
+    }
+
     public function test_autocomplete_matches_state_country_concat_and_logs_query_context(): void
     {
         // Mutation intent: guard whereRaw(CONCAT(name, state, country) like ?) and Log::info($name.' '.$country).
