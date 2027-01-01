@@ -30,10 +30,12 @@ class RoutesRepository
     {
         // sometime someone will implement full text search
         $query = NodeGeo::query();
-        $query->whereRaw(
-            "CONCAT_WS(' ', name, alt_name, state, country) like ?",
-            '%'.$name.'%'
-        );
+        foreach ($this->autocompleteSearchTokens((string) $name) as $token) {
+            $query->whereRaw(
+                "CONCAT_WS(' ', name, alt_name, state, country) like ?",
+                '%'.$token.'%'
+            );
+        }
 
         if (! $multicountry) {
             $query->where('country', $country);
@@ -43,6 +45,36 @@ class RoutesRepository
         $query->limit(5);
 
         return $query->get();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function autocompleteSearchTokens(string $name): array
+    {
+        $normalized = $this->normalizeCountryNamesInSearch($name);
+        $withoutSeparators = preg_replace('/[,;]+/', ' ', $normalized) ?? $normalized;
+        $parts = preg_split('/\s+/u', trim($withoutSeparators), -1, PREG_SPLIT_NO_EMPTY);
+
+        return is_array($parts) ? $parts : [];
+    }
+
+    private function normalizeCountryNamesInSearch(string $name): string
+    {
+        $countryNamesToCodes = [
+            'chile' => 'CHL',
+            'argentina' => 'ARG',
+            'brasil' => 'BRA',
+            'brazil' => 'BRA',
+            'uruguay' => 'URY',
+            'paraguay' => 'PAR',
+        ];
+
+        foreach ($countryNamesToCodes as $countryName => $code) {
+            $name = preg_replace('/\b'.preg_quote($countryName, '/').'\b/iu', $code, $name) ?? $name;
+        }
+
+        return $name;
     }
 
     public function saveRoute($route, $points)
